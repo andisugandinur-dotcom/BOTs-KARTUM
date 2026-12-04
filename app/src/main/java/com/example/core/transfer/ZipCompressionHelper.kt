@@ -59,11 +59,15 @@ object ZipCompressionHelper {
             return null
         }
 
-        val zipUri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            zipFile
-        )
+        val zipUri = runCatching {
+            FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                zipFile
+            )
+        }.getOrElse {
+            Uri.fromFile(zipFile)
+        }
 
         return QueuedFile(
             uri = zipUri,

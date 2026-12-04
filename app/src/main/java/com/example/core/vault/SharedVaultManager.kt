@@ -1152,6 +1152,18 @@ class SharedVaultManager(
                 val out = BufferedOutputStream(client.getOutputStream(), CHUNK_SIZE)
 
                 when {
+                    method == "OPTIONS" -> {
+                        val headers = (
+                            "HTTP/1.1 204 No Content\r\n" +
+                                "Access-Control-Allow-Origin: *\r\n" +
+                                "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
+                                "Access-Control-Allow-Headers: *\r\n" +
+                                "Connection: close\r\n\r\n"
+                        ).toByteArray(Charsets.UTF_8)
+                        out.write(headers)
+                        out.flush()
+                    }
+
                     rawPath == "/" || rawPath == "/vault" || rawPath == "/vault/" -> {
                         viewCounter.incrementAndGet()
                         _vaultState.update { it.copy(activeClientViews = viewCounter.get()) }
@@ -1160,7 +1172,7 @@ class SharedVaultManager(
                         writeHttpTextResponse(out, 200, "OK", "text/html; charset=utf-8", html)
                     }
 
-                    rawPath == "/api/vault/files" -> {
+                    rawPath == "/api/vault/files" || rawPath == "/vault/json" -> {
                         val json = buildVaultJsonPayload(deviceAlias)
                         writeHttpTextResponse(out, 200, "OK", "application/json; charset=utf-8", json)
                     }
@@ -1251,6 +1263,9 @@ class SharedVaultManager(
                         append("Content-Range: bytes ").append(start).append("-").append(end).append("/").append(totalLength).append("\r\n")
                         append("Content-Disposition: ").append(disposition).append("\r\n")
                         append("Accept-Ranges: bytes\r\n")
+                        append("Access-Control-Allow-Origin: *\r\n")
+                        append("Access-Control-Allow-Methods: GET, OPTIONS\r\n")
+                        append("Access-Control-Expose-Headers: Content-Disposition, Content-Length, Content-Range\r\n")
                         append("Connection: keep-alive\r\n\r\n")
                     }
                     out.write(headers.toByteArray(Charsets.UTF_8))
@@ -1287,6 +1302,9 @@ class SharedVaultManager(
                         }
                         append("Content-Disposition: ").append(disposition).append("\r\n")
                         append("Accept-Ranges: bytes\r\n")
+                        append("Access-Control-Allow-Origin: *\r\n")
+                        append("Access-Control-Allow-Methods: GET, OPTIONS\r\n")
+                        append("Access-Control-Expose-Headers: Content-Disposition, Content-Length\r\n")
                         append("Connection: keep-alive\r\n\r\n")
                     }
                     out.write(headers.toByteArray(Charsets.UTF_8))
@@ -1337,6 +1355,9 @@ class SharedVaultManager(
                 append("Content-Range: bytes ").append(start).append("-").append(end).append("/").append(totalLength).append("\r\n")
                 append("Content-Disposition: ").append(disposition).append("\r\n")
                 append("Accept-Ranges: bytes\r\n")
+                append("Access-Control-Allow-Origin: *\r\n")
+                append("Access-Control-Allow-Methods: GET, OPTIONS\r\n")
+                append("Access-Control-Expose-Headers: Content-Disposition, Content-Length, Content-Range\r\n")
                 append("Connection: keep-alive\r\n\r\n")
             }
             out.write(headers.toByteArray(Charsets.UTF_8))
@@ -1361,6 +1382,9 @@ class SharedVaultManager(
                 append("Content-Length: ").append(totalLength).append("\r\n")
                 append("Content-Disposition: ").append(disposition).append("\r\n")
                 append("Accept-Ranges: bytes\r\n")
+                append("Access-Control-Allow-Origin: *\r\n")
+                append("Access-Control-Allow-Methods: GET, OPTIONS\r\n")
+                append("Access-Control-Expose-Headers: Content-Disposition, Content-Length\r\n")
                 append("Connection: keep-alive\r\n\r\n")
             }
             out.write(headers.toByteArray(Charsets.UTF_8))
@@ -1389,6 +1413,9 @@ class SharedVaultManager(
             "HTTP/1.1 $statusCode $statusText\r\n" +
                 "Content-Type: $contentType\r\n" +
                 "Content-Length: ${bodyBytes.size}\r\n" +
+                "Access-Control-Allow-Origin: *\r\n" +
+                "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
+                "Access-Control-Allow-Headers: *\r\n" +
                 "Connection: close\r\n\r\n"
             ).toByteArray(Charsets.UTF_8)
         out.write(headers)
@@ -1467,15 +1494,21 @@ class SharedVaultManager(
             }
 
             val storageTag = if (file.storageType == VaultStorageType.EXTERNAL) "Eksternal" else "Internal"
-            val storageBg = if (file.storageType == VaultStorageType.EXTERNAL) "#10b98122" else "#38bdf822"
-            val storageColor = if (file.storageType == VaultStorageType.EXTERNAL) "#34d399" else "#38bdf8"
+            val storageBg = if (file.storageType == VaultStorageType.EXTERNAL) "rgba(37,99,235,0.2)" else "rgba(56,189,248,0.15)"
+            val storageColor = if (file.storageType == VaultStorageType.EXTERNAL) "#60a5fa" else "#38bdf8"
+            val mediaType = when {
+                file.isImage -> "image"
+                file.isVideo -> "video"
+                file.isAudio -> "audio"
+                else -> "doc"
+            }
 
             """
-            <div class="file-card" data-folder="${file.folderCategory}" style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 4px 6px -1px rgba(0,0,0,0.2);">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+            <div class="file-card" data-folder="${file.folderCategory}" data-name="$escapedName" data-type="$mediaType" data-dl="/vault/dl/${file.id}">
+                <div class="file-card-inner">
                     <div style="flex:1;overflow:hidden;">
                         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-                            <div style="display:inline-flex;align-items:center;gap:4px;background:#38bdf822;color:#38bdf8;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;">
+                            <div style="display:inline-flex;align-items:center;gap:4px;background:rgba(56,189,248,0.15);color:#38bdf8;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;">
                                 <span>📁</span><span>$escapedCategory</span>
                             </div>
                             <div style="display:inline-flex;align-items:center;gap:4px;background:$storageBg;color:$storageColor;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;">
@@ -1485,9 +1518,9 @@ class SharedVaultManager(
                         <div style="font-weight:600;font-size:15px;color:#f8fafc;word-break:break-all;">$escapedName</div>
                         <div style="font-size:12px;color:#94a3b8;margin-top:4px;">Ukuran: $sizeStr</div>
                     </div>
-                    <div style="display:flex;gap:6px;">
-                        <a href="/vault/raw/${file.id}" target="_blank" style="background:#475569;color:#f8fafc;text-decoration:none;font-size:13px;font-weight:600;padding:8px 12px;border-radius:8px;">Lihat Langsung</a>
-                        <a href="/vault/dl/${file.id}" style="background:#38bdf8;color:#0f172a;text-decoration:none;font-size:13px;font-weight:700;padding:8px 14px;border-radius:8px;">Unduh</a>
+                    <div style="display:flex;gap:6px;align-items:flex-start;">
+                        <a href="/vault/raw/${file.id}" target="_blank" style="background:#1e293b;border:1px solid rgba(255,255,255,0.15);color:#f8fafc;text-decoration:none;font-size:13px;font-weight:600;padding:8px 12px;border-radius:8px;">Lihat</a>
+                        <a href="/vault/dl/${file.id}" style="background:#2563eb;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;padding:8px 14px;border-radius:8px;">Unduh</a>
                     </div>
                 </div>
                 $previewTag
@@ -1505,35 +1538,80 @@ class SharedVaultManager(
           <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
           <title>BOTsDrop • Penyimpanan $deviceAlias</title>
           <style>
+            :root {
+              --bg-color: #040814;
+              --surface-color: #0b1222;
+              --surface-high: #172340;
+              --primary: #2563eb;
+              --cyan: #38bdf8;
+              --border: rgba(255, 255, 255, 0.12);
+            }
             * { box-sizing: border-box; }
             body {
               margin: 0;
               padding: 16px;
               font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-              background: #0f172a;
+              background: var(--bg-color);
               color: #e2e8f0;
+              min-height: 100vh;
             }
-            .container { max-width: 680px; margin: 0 auto; }
+            .container { max-width: 820px; margin: 0 auto; }
             .header-card {
-              background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
-              border-radius: 16px;
-              padding: 20px;
+              background: linear-gradient(135deg, #1e3a8a 0%, #040814 100%);
+              border: 1px solid var(--border);
+              border-radius: 18px;
+              padding: 22px;
               color: white;
               margin-bottom: 16px;
-              box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3);
+              box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5);
             }
+            .view-toolbar {
+              display: flex;
+              flex-wrap: wrap;
+              gap: 10px;
+              justify-content: space-between;
+              align-items: center;
+              margin-bottom: 14px;
+            }
+            .search-box {
+              flex: 1;
+              min-width: 220px;
+              background: #090f1e;
+              border: 1px solid var(--border);
+              border-radius: 10px;
+              padding: 10px 14px;
+              color: white;
+              font-size: 14px;
+              outline: none;
+            }
+            .search-box:focus { border-color: var(--cyan); }
+            .btn-action {
+              background: var(--primary);
+              color: white;
+              border: none;
+              border-radius: 10px;
+              padding: 10px 16px;
+              font-weight: 700;
+              font-size: 13px;
+              cursor: pointer;
+              display: inline-flex;
+              align-items: center;
+              gap: 6px;
+              text-decoration: none;
+            }
+            .btn-action:hover { background: #1d4ed8; }
             .folder-nav {
               display: flex;
               gap: 8px;
               overflow-x: auto;
-              padding-bottom: 12px;
-              margin-bottom: 16px;
+              padding-bottom: 10px;
+              margin-bottom: 14px;
               scrollbar-width: thin;
             }
             .folder-tab {
-              background: #1e293b;
+              background: var(--surface-color);
               color: #94a3b8;
-              border: 1px solid #334155;
+              border: 1px solid var(--border);
               padding: 8px 14px;
               border-radius: 20px;
               font-size: 13px;
@@ -1543,9 +1621,61 @@ class SharedVaultManager(
               transition: all 0.2s;
             }
             .folder-tab.active {
-              background: #0284c7;
+              background: var(--primary);
               color: #ffffff;
-              border-color: #38bdf8;
+              border-color: var(--cyan);
+            }
+            .mode-switch {
+              display: flex;
+              background: var(--surface-color);
+              border: 1px solid var(--border);
+              border-radius: 10px;
+              padding: 3px;
+              gap: 3px;
+            }
+            .mode-btn {
+              background: transparent;
+              border: none;
+              color: #94a3b8;
+              padding: 6px 12px;
+              font-size: 12px;
+              font-weight: 700;
+              border-radius: 7px;
+              cursor: pointer;
+            }
+            .mode-btn.active {
+              background: var(--primary);
+              color: white;
+            }
+            .file-card {
+              background: var(--surface-color);
+              border: 1px solid var(--border);
+              border-radius: 14px;
+              padding: 16px;
+              margin-bottom: 12px;
+              box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3);
+            }
+            .file-card-inner {
+              display: flex;
+              justify-content: space-between;
+              align-items: flex-start;
+              gap: 12px;
+            }
+            /* Grid View Mode */
+            .files-grid {
+              display: grid;
+              grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+              gap: 14px;
+            }
+            .files-grid .file-card {
+              margin-bottom: 0;
+              display: flex;
+              flex-direction: column;
+              justify-content: space-between;
+            }
+            .files-grid .file-card-inner {
+              flex-direction: column;
+              align-items: stretch;
             }
             .modal {
               display: none;
@@ -1553,65 +1683,130 @@ class SharedVaultManager(
               z-index: 999;
               left: 0; top: 0;
               width: 100%; height: 100%;
-              background: rgba(0,0,0,0.9);
+              background: rgba(0,0,0,0.92);
               justify-content: center;
               align-items: center;
               padding: 20px;
             }
-            .modal img { max-width: 95%; max-height: 90vh; border-radius: 8px; }
+            .modal img { max-width: 95%; max-height: 85vh; border-radius: 10px; }
           </style>
         </head>
         <body>
           <div class="container">
             <div class="header-card">
-              <h1 style="margin:0 0 4px 0;font-size:22px;">BOTsDrop • Penyimpanan Internal &amp; Eksternal</h1>
-              <p style="margin:0;opacity:0.9;font-size:14px;">Dibagikan langsung dari ponsel <b>$deviceAlias</b></p>
-              <div style="margin-top:12px;display:flex;gap:12px;font-size:13px;font-weight:600;">
-                <span style="background:rgba(255,255,255,0.2);padding:4px 10px;border-radius:20px;">${files.size} File Tersedia</span>
-                <span style="background:rgba(255,255,255,0.2);padding:4px 10px;border-radius:20px;">Total: $totalBytesStr</span>
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
+                <div>
+                  <h1 style="margin:0 0 4px 0;font-size:22px;">BOTsDrop • Galeri &amp; Penyimpanan</h1>
+                  <p style="margin:0;opacity:0.9;font-size:14px;">Ponsel: <b>$deviceAlias</b> • Jaringan Berkas Langsung</p>
+                </div>
+                <button class="btn-action" onclick="downloadAllFiles()">⬇️ Unduh Semua Berkas (${files.size})</button>
+              </div>
+              <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;font-size:13px;font-weight:600;">
+                <span style="background:rgba(37,99,235,0.25);border:1px solid rgba(56,189,248,0.3);color:#38bdf8;padding:4px 12px;border-radius:20px;">${files.size} File Tersedia</span>
+                <span style="background:rgba(37,99,235,0.25);border:1px solid rgba(56,189,248,0.3);color:#60a5fa;padding:4px 12px;border-radius:20px;">Total: $totalBytesStr</span>
               </div>
             </div>
 
-            <div style="margin-bottom:8px;color:#94a3b8;font-size:13px;font-weight:600;">
+            <div class="view-toolbar">
+              <input type="text" id="searchInput" class="search-box" placeholder="Cari nama berkas atau kategori..." oninput="applyFilters()"/>
+              <div class="mode-switch">
+                <button id="btnListMode" class="mode-btn active" onclick="setViewMode('list')">📋 Daftar</button>
+                <button id="btnGridMode" class="mode-btn" onclick="setViewMode('grid')">🖼️ Galeri Visual</button>
+              </div>
+            </div>
+
+            <div style="margin-bottom:8px;color:#94a3b8;font-size:13px;font-weight:700;">
               KATEGORI FOLDER:
             </div>
             <div class="folder-nav">
               $folderTabsHtml
             </div>
 
-            <div style="margin-bottom:14px;color:#94a3b8;font-size:13px;font-weight:600;">
-              DAFTAR FILE:
+            <div id="fileContainer" class="files-list">
+              $itemsHtml
             </div>
-
-            $itemsHtml
           </div>
 
           <div id="imgModal" class="modal" onclick="closeImageModal()">
-            <img id="modalImg" src="" alt="Preview"/>
+            <img id="modalImg" src="" alt="Pratinjau Galeri"/>
           </div>
 
           <script>
+            var currentFolder = 'ALL';
             function filterFolder(btn, folder) {
               var tabs = document.querySelectorAll('.folder-tab');
               tabs.forEach(function(t) { t.classList.remove('active'); });
               btn.classList.add('active');
+              currentFolder = folder;
+              applyFilters();
+            }
+
+            function applyFilters() {
+              var query = (document.getElementById('searchInput').value || '').toLowerCase();
               var cards = document.querySelectorAll('.file-card');
               cards.forEach(function(c) {
-                if (folder === 'ALL' || c.getAttribute('data-folder') === folder) {
-                  c.style.display = 'block';
+                var folder = c.getAttribute('data-folder');
+                var name = (c.getAttribute('data-name') || '').toLowerCase();
+                var matchFolder = (currentFolder === 'ALL' || folder === currentFolder);
+                var matchQuery = (!query || name.indexOf(query) !== -1 || (folder && folder.toLowerCase().indexOf(query) !== -1));
+                if (matchFolder && matchQuery) {
+                  c.style.display = '';
                 } else {
                   c.style.display = 'none';
                 }
               });
             }
+
+            function setViewMode(mode) {
+              var container = document.getElementById('fileContainer');
+              var btnList = document.getElementById('btnListMode');
+              var btnGrid = document.getElementById('btnGridMode');
+              if (mode === 'grid') {
+                container.className = 'files-grid';
+                btnGrid.classList.add('active');
+                btnList.classList.remove('active');
+              } else {
+                container.className = 'files-list';
+                btnList.classList.add('active');
+                btnGrid.classList.remove('active');
+              }
+            }
+
             function openImageModal(src, name) {
               var modal = document.getElementById('imgModal');
               var img = document.getElementById('modalImg');
               img.src = src;
               modal.style.display = 'flex';
             }
+
             function closeImageModal() {
               document.getElementById('imgModal').style.display = 'none';
+            }
+
+            function downloadAllFiles() {
+              var cards = document.querySelectorAll('.file-card');
+              var dlList = [];
+              cards.forEach(function(c) {
+                if (c.style.display !== 'none') {
+                  var dl = c.getAttribute('data-dl');
+                  if (dl) dlList.push(dl);
+                }
+              });
+              if (dlList.length === 0) {
+                alert('Tidak ada berkas yang dipilih untuk diunduh.');
+                return;
+              }
+              alert('Memulai pengunduhan ' + dlList.length + ' berkas perangkat secara bergantian...');
+              dlList.forEach(function(url, idx) {
+                setTimeout(function() {
+                  var a = document.createElement('a');
+                  a.href = url;
+                  a.setAttribute('download', '');
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                }, idx * 400);
+              });
             }
           </script>
         </body>

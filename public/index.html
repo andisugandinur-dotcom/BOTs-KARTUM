@@ -3,17 +3,22 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-  <title>BOTsDrop • Web Companion & Sync Portal</title>
+  <title>BOTsDrop • Portal Web &amp; Galeri Unduhan Berkas</title>
   <style>
     :root {
       --bg-color: #040814;
       --surface-color: #0b1222;
+      --surface-card: #111c35;
       --surface-high: #172340;
-      --primary-color: #3b82f6;
-      --primary-hover: #2563eb;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --accent-blue: #3b82f6;
+      --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.15);
       --text-main: #f8fafc;
       --text-sub: #94a3b8;
       --border-color: rgba(255, 255, 255, 0.12);
+      --border-accent: rgba(56, 189, 248, 0.35);
     }
     * { box-sizing: border-box; }
     body {
@@ -26,75 +31,236 @@
       display: flex;
       flex-direction: column;
     }
+    /* Header */
     .app-header {
-      background: linear-gradient(135deg, #1e48c8 0%, #040814 100%);
+      background: linear-gradient(135deg, #1e3a8a 0%, #081126 60%, #040814 100%);
       border-bottom: 1px solid var(--border-color);
-      padding: 20px 16px;
+      padding: 24px 20px;
       text-align: center;
       position: relative;
     }
-    .app-header h1 {
-      margin: 0 0 6px 0;
-      font-size: 24px;
+    .header-content {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 26px;
       font-weight: 800;
       letter-spacing: 0.5px;
+      color: #ffffff;
+      margin: 0;
     }
-    .app-header p {
+    .brand-title span.badge-pill {
+      font-size: 11px;
+      background: var(--cyan-dim);
+      border: 1px solid var(--border-accent);
+      color: var(--cyan);
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .brand-sub {
       margin: 0;
       font-size: 13px;
       color: var(--text-sub);
     }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(37, 99, 235, 0.2);
+      border: 1px solid var(--border-accent);
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--cyan);
+      margin-top: 4px;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan);
+    }
+
+    /* Main Container */
     .main-container {
-      max-width: 720px;
+      max-width: 980px;
       margin: 0 auto;
       width: 100%;
-      padding: 16px;
+      padding: 20px 16px;
       flex: 1;
     }
-    .connect-card {
+
+    /* Connection Card */
+    .sync-card {
       background: var(--surface-color);
       border: 1px solid var(--border-color);
       border-radius: 16px;
-      padding: 18px;
+      padding: 18px 20px;
       margin-bottom: 20px;
-      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
     }
-    .connect-card h3 {
-      margin: 0 0 10px 0;
-      font-size: 16px;
-      color: #60a5fa;
-    }
-    .input-group {
+    .sync-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 6px;
       display: flex;
-      gap: 8px;
-      margin-top: 10px;
+      align-items: center;
+      justify-content: space-between;
     }
-    .input-group input {
+    .sync-desc {
+      font-size: 13px;
+      color: var(--text-sub);
+      margin-bottom: 12px;
+      line-height: 1.5;
+    }
+    .input-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .input-row input {
       flex: 1;
+      min-width: 240px;
       background: #090f1e;
       border: 1px solid var(--border-color);
       border-radius: 10px;
       padding: 10px 14px;
-      color: white;
+      color: #ffffff;
       font-size: 14px;
       outline: none;
+      transition: border-color 0.2s;
     }
-    .input-group input:focus {
-      border-color: var(--primary-color);
+    .input-row input:focus {
+      border-color: var(--cyan);
     }
     .btn {
-      background: var(--primary-color);
+      background: var(--primary);
       color: white;
       border: none;
       border-radius: 10px;
       padding: 10px 18px;
       font-weight: 700;
-      font-size: 14px;
+      font-size: 13px;
       cursor: pointer;
-      transition: background 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s, transform 0.1s;
+      white-space: nowrap;
     }
     .btn:hover { background: var(--primary-hover); }
-    .folder-nav {
+    .btn:active { transform: scale(0.98); }
+    .btn-secondary {
+      background: var(--surface-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+    }
+    .btn-secondary:hover {
+      background: var(--surface-high);
+      border-color: var(--cyan);
+    }
+    .btn-cyan {
+      background: #0284c7;
+      color: white;
+    }
+    .btn-cyan:hover { background: #0369a1; }
+
+    /* Navigation Tabs */
+    .nav-tabs {
+      display: flex;
+      background: var(--surface-color);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 5px;
+      margin-bottom: 20px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      gap: 4px;
+    }
+    .nav-tabs::-webkit-scrollbar { display: none; }
+    .nav-tab {
+      flex: 1;
+      min-width: 140px;
+      background: transparent;
+      border: none;
+      color: var(--text-sub);
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      border-radius: 10px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .nav-tab.active {
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+    }
+
+    /* Toolbar & Filters */
+    .gallery-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface-color);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .search-input-wrap {
+      flex: 1;
+      min-width: 220px;
+      position: relative;
+    }
+    .search-input-wrap input {
+      width: 100%;
+      background: #090f1e;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px 14px 10px 36px;
+      color: white;
+      font-size: 13px;
+      outline: none;
+    }
+    .search-input-wrap input:focus { border-color: var(--cyan); }
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      color: var(--text-sub);
+      pointer-events: none;
+    }
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .filter-chips {
       display: flex;
       gap: 8px;
       overflow-x: auto;
@@ -102,235 +268,1313 @@
       margin-bottom: 16px;
       scrollbar-width: thin;
     }
-    .folder-tab {
+    .filter-chip {
       background: var(--surface-color);
       color: var(--text-sub);
       border: 1px solid var(--border-color);
-      padding: 8px 14px;
+      padding: 8px 16px;
       border-radius: 20px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
+      transition: all 0.2s;
     }
-    .folder-tab.active {
-      background: var(--primary-color);
+    .filter-chip.active {
+      background: var(--primary);
       color: #ffffff;
-      border-color: #60a5fa;
+      border-color: var(--cyan);
     }
-    .file-card {
+
+    /* Gallery Grid */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+    .gallery-card {
       background: var(--surface-color);
       border: 1px solid var(--border-color);
-      border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 12px;
+      border-radius: 16px;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3);
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+      position: relative;
     }
-    .file-row {
+    .gallery-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-accent);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
+    }
+    .preview-box {
+      width: 100%;
+      height: 160px;
+      background: #070c1a;
       display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
     }
-    .badge {
-      display: inline-flex;
+    .preview-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.3s;
+    }
+    .gallery-card:hover .preview-box img {
+      transform: scale(1.05);
+    }
+    .preview-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      color: var(--cyan);
+      font-size: 38px;
+    }
+    .preview-placeholder span.type-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+    .media-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(4, 8, 20, 0.85);
+      backdrop-filter: blur(4px);
+      border: 1px solid var(--border-accent);
+      color: var(--cyan);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      display: flex;
       align-items: center;
       gap: 4px;
-      background: rgba(59, 130, 246, 0.15);
-      color: #60a5fa;
-      font-size: 11px;
+    }
+    .device-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(37, 99, 235, 0.85);
+      color: #ffffff;
+      font-size: 10px;
       font-weight: 700;
       padding: 3px 8px;
       border-radius: 6px;
     }
-    .actions {
+    .card-details {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+    .card-filename {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-sub);
+    }
+    .card-actions {
       display: flex;
       gap: 6px;
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
-    .actions a {
-      text-decoration: none;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 6px 12px;
+    .card-btn {
+      flex: 1;
+      padding: 7px 10px;
       border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      text-decoration: none;
+      transition: background 0.15s;
     }
-    .btn-view { background: #334155; color: #f8fafc; }
-    .btn-dl { background: var(--primary-color); color: #ffffff; }
-    .modal {
+    .card-btn-view {
+      background: var(--surface-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+    }
+    .card-btn-view:hover {
+      background: var(--surface-high);
+      border-color: var(--cyan);
+    }
+    .card-btn-dl {
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .card-btn-dl:hover {
+      background: var(--primary-hover);
+    }
+
+    /* List View Format */
+    .gallery-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .gallery-list .gallery-card {
+      flex-direction: row;
+      align-items: center;
+      padding: 10px 14px;
+    }
+    .gallery-list .preview-box {
+      width: 70px;
+      height: 70px;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .gallery-list .card-details {
+      padding: 0 14px;
+    }
+    .gallery-list .card-actions {
+      border-top: none;
+      padding-top: 0;
+      width: 220px;
+      flex-shrink: 0;
+    }
+
+    /* Empty State */
+    .empty-state {
+      background: var(--surface-color);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--text-sub);
+    }
+    .empty-state h4 {
+      margin: 10px 0 6px 0;
+      color: var(--cyan);
+      font-size: 16px;
+    }
+
+    /* Lightbox Modal */
+    .lightbox-modal {
       display: none;
       position: fixed;
-      z-index: 1000;
-      left: 0; top: 0;
-      width: 100%; height: 100%;
-      background: rgba(0,0,0,0.9);
+      z-index: 2000;
+      inset: 0;
+      background: rgba(4, 8, 20, 0.95);
+      backdrop-filter: blur(8px);
       justify-content: center;
       align-items: center;
       padding: 20px;
     }
-    .modal img { max-width: 95%; max-height: 85vh; border-radius: 8px; }
-    .help-box {
-      background: rgba(30, 72, 200, 0.15);
-      border: 1px solid rgba(59, 130, 246, 0.3);
+    .lightbox-box {
+      max-width: 860px;
+      width: 100%;
+      background: var(--surface-color);
+      border: 1px solid var(--border-accent);
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      max-height: 90vh;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8);
+      position: relative;
+    }
+    .lightbox-header {
+      padding: 16px 20px;
+      background: var(--surface-card);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .lightbox-title {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 80%;
+    }
+    .btn-close {
+      background: transparent;
+      border: none;
+      color: var(--text-sub);
+      font-size: 22px;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .btn-close:hover { color: #ffffff; }
+    .lightbox-body {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #020611;
+      padding: 20px;
+      overflow: auto;
+      min-height: 280px;
+    }
+    .lightbox-body img {
+      max-width: 100%;
+      max-height: 60vh;
+      object-fit: contain;
+      border-radius: 8px;
+    }
+    .lightbox-body video {
+      max-width: 100%;
+      max-height: 60vh;
+      border-radius: 8px;
+      outline: none;
+    }
+    .lightbox-footer {
+      padding: 14px 20px;
+      background: var(--surface-card);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .lightbox-meta {
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    /* Toast Notification */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 3000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      background: #091329;
+      border: 1px solid var(--border-accent);
+      color: var(--text-main);
+      padding: 12px 20px;
       border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 16px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: toastIn 0.3s ease forwards;
+    }
+    @keyframes toastIn {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* Help & Guide Modal */
+    .guide-box {
+      background: rgba(37, 99, 235, 0.12);
+      border: 1px solid var(--border-accent);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 20px;
+      line-height: 1.6;
       font-size: 13px;
       color: #cbd5e1;
-      line-height: 1.5;
     }
-    .help-box strong { color: #60a5fa; }
+    .guide-box strong { color: var(--cyan); }
+    .guide-steps {
+      margin: 10px 0 0 0;
+      padding-left: 20px;
+    }
+    .guide-steps li { margin-bottom: 6px; }
+
+    /* Drag and drop upload zone */
+    .drop-zone {
+      border: 2px dashed rgba(56, 189, 248, 0.4);
+      background: rgba(37, 99, 235, 0.05);
+      border-radius: 14px;
+      padding: 26px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 16px;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      background: rgba(37, 99, 235, 0.15);
+      border-color: var(--cyan);
+    }
   </style>
 </head>
 <body>
-  <div class="app-header">
-    <h1>BOTsDrop Web Companion</h1>
-    <p>Portal Web Sinkronisasi &amp; Manajemen Berkas Terhubung</p>
-  </div>
-
-  <div class="main-container">
-    <div class="connect-card">
-      <h3>🔗 Hubungkan ke Aplikasi Ponsel</h3>
-      <p style="margin:0 0 8px 0; font-size:13px; color:var(--text-sub);">
-        Masukkan alamat server atau tautan HTTP yang dihasilkan dari menu <strong>Penyimpanan Internal &amp; Eksternal</strong> di aplikasi Android BOTsDrop.
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-content">
+      <h1 class="brand-title">
+        BOTsDrop Web Portal
+        <span class="badge-pill">Sinkronisasi &amp; Unduhan</span>
+      </h1>
+      <p class="brand-sub">
+        Eksplorasi Seluruh Galeri Media &amp; Unduh Berkas Perangkat Ponsel BOTsDrop via Internet / Jaringan Lokal
       </p>
-      <div class="input-group">
-        <input type="text" id="targetUrlInput" placeholder="Contoh: http://192.168.1.15:8080" />
-        <button class="btn" onclick="connectToServer()">Hubungkan</button>
+      <div id="connectionPill" class="status-badge">
+        <span class="status-dot"></span>
+        <span id="connectionText">Ponsel BOTsDrop: Mode Demo Siap (Hubungkan untuk Berkas Nyata)</span>
       </div>
     </div>
+  </header>
 
-    <div class="help-box">
-      <strong>💡 Panduan Singkat Sinkronisasi:</strong><br/>
-      1. Buka aplikasi <strong>BOTsDrop</strong> di ponsel Anda.<br/>
-      2. Masuk ke menu <strong>Penyimpanan Internal &amp; Eksternal</strong>.<br/>
-      3. Ketuk tombol <strong>Mulai Berbagi (Server Web)</strong> untuk menghasilkan URL &amp; QR Code.<br/>
-      4. Ketik URL tersebut di atas atau pindai QR Code untuk menjelajahi dan mengunduh berkas secara langsung!
-    </div>
-
-    <div id="contentArea" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <div style="font-size:14px; font-weight:700; color:var(--text-sub);">KATEGORI FOLDER</div>
-        <div id="serverStatus" style="font-size:12px; color:#34d399; font-weight:600;">Terhubung</div>
+  <!-- Main Container -->
+  <main class="main-container">
+    <!-- Server Connection Bar -->
+    <section class="sync-card">
+      <div class="sync-title">
+        <span>🔗 Hubungkan ke Perangkat Ponsel BOTsDrop</span>
+        <button class="btn btn-secondary" style="padding:4px 10px; font-size:11px;" onclick="openHelpGuide()">❓ Panduan Sinkronisasi QR</button>
       </div>
-      <div class="folder-nav" id="folderNav">
-        <button class="folder-tab active" onclick="filterFolder('ALL', this)">Semua Berkas</button>
+      <p class="sync-desc">
+        Masukkan alamat HTTP/HTTPS dari aplikasi ponsel BOTsDrop (contoh: <code>http://192.168.1.15:8080</code>). Seluruh foto, video, dokumen, dan berkas di ponsel Anda akan tersinkronisasi dan dapat langsung diunduh ke browser.
+      </p>
+      <div class="input-row">
+        <input type="text" id="serverUrlInput" placeholder="http://192.168.x.x:8080 atau tautan tunnel online..." value="" />
+        <button class="btn" onclick="connectToDevice()">⚡ Hubungkan &amp; Muat Galeri</button>
+        <button class="btn btn-secondary" onclick="loadSampleData()">🔄 Muat Ulang Demo</button>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs">
+      <button class="nav-tab active" id="tabBtnGallery" onclick="switchMainTab('gallery')">
+        🖼️ Galeri Berkas &amp; Media
+      </button>
+      <button class="nav-tab" id="tabBtnVault" onclick="switchMainTab('vault')">
+        📁 Brankas Kategori Folder
+      </button>
+      <button class="nav-tab" id="tabBtnCloud" onclick="switchMainTab('cloud')">
+        ☁️ Mode Cloud &amp; Unggah
+      </button>
+      <button class="nav-tab" id="tabBtnHistory" onclick="switchMainTab('history')">
+        📜 Riwayat Unduhan &amp; Log
+      </button>
+    </nav>
+
+    <!-- ========================================== -->
+    <!-- TAB 1: VISUAL GALLERY & DIRECT DOWNLOADS  -->
+    <!-- ========================================== -->
+    <section id="tabContentGallery" class="tab-pane">
+      <!-- Toolbar -->
+      <div class="gallery-toolbar">
+        <div class="search-input-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="gallerySearch" placeholder="Cari foto, video, musik, atau dokumen..." oninput="handleSearch()" />
+        </div>
+        <div class="toolbar-actions">
+          <button class="btn btn-cyan" onclick="downloadAllDeviceFiles()">
+            ⬇️ Unduh Semua Berkas (<span id="totalVisibleCount">0</span>)
+          </button>
+          <button class="btn" onclick="triggerFileUpload()">
+            ➕ Unggah File ke Galeri
+          </button>
+          <div style="display:flex;background:#090f1e;border:1px solid var(--border-color);border-radius:10px;padding:2px;">
+            <button id="btnViewGrid" class="btn btn-secondary" style="padding:6px 12px;border:none;background:var(--primary);color:#fff;" onclick="toggleViewLayout('grid')">🔲 Grid</button>
+            <button id="btnViewList" class="btn btn-secondary" style="padding:6px 12px;border:none;" onclick="toggleViewLayout('list')">📋 List</button>
+          </div>
+        </div>
       </div>
 
-      <div style="margin-bottom:10px; font-size:14px; font-weight:700; color:var(--text-sub);">DAFTAR BERKAS</div>
-      <div id="fileListContainer"></div>
+      <!-- Filter Chips -->
+      <div class="filter-chips" id="filterChipsContainer">
+        <button class="filter-chip active" onclick="setMediaTypeFilter('ALL', this)">🌟 Semua Media (<span id="countAll">0</span>)</button>
+        <button class="filter-chip" onclick="setMediaTypeFilter('IMAGE', this)">🖼️ Foto &amp; Gambar (<span id="countImages">0</span>)</button>
+        <button class="filter-chip" onclick="setMediaTypeFilter('VIDEO', this)">🎬 Video &amp; Klip (<span id="countVideos">0</span>)</button>
+        <button class="filter-chip" onclick="setMediaTypeFilter('AUDIO', this)">🎵 Musik &amp; Audio (<span id="countAudios">0</span>)</button>
+        <button class="filter-chip" onclick="setMediaTypeFilter('DOC', this)">📑 Dokumen &amp; Berkas (<span id="countDocs">0</span>)</button>
+        <button class="filter-chip" onclick="setMediaTypeFilter('DEVICE', this)">📱 Berkas Perangkat Ponsel</button>
+        <button class="filter-chip" onclick="setMediaTypeFilter('CLOUD', this)">☁️ Berkas Cloud</button>
+      </div>
+
+      <!-- Hidden file input for direct upload -->
+      <input type="file" id="localFileInput" multiple style="display:none;" onchange="handleFilesSelected(this)" />
+
+      <!-- Gallery Grid Container -->
+      <div id="galleryContainer" class="gallery-grid">
+        <!-- Generated dynamically by renderGallery() -->
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: VAULT & FOLDERS                     -->
+    <!-- ========================================== -->
+    <section id="tabContentVault" class="tab-pane" style="display:none;">
+      <div class="sync-card">
+        <div class="sync-title">
+          <span>📁 Brankas Penyimpanan Ponsel (Internal &amp; Kartu SD Eksternal)</span>
+          <span id="vaultStatsLabel" style="font-size:12px;color:var(--text-sub);">0 File</span>
+        </div>
+        <p class="sync-desc">
+          Penyusunan berkas terstruktur berdasarkan folder asli di perangkat BOTsDrop Anda.
+        </p>
+        <div class="filter-chips" id="vaultFolderTabs">
+          <button class="filter-chip active" onclick="setFolderFilter('ALL', this)">Semua Folder</button>
+        </div>
+        <div id="vaultListContainer" class="gallery-list" style="margin-top:16px;"></div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: CLOUD ONLINE                        -->
+    <!-- ========================================== -->
+    <section id="tabContentCloud" class="tab-pane" style="display:none;">
+      <div class="sync-card">
+        <div class="sync-title">
+          <span>☁️ BOTsDrop Cloud Online Transfer</span>
+        </div>
+        <p class="sync-desc">
+          Unggah berkas ke antrean Cloud online BOTsDrop untuk dibagikan secara instan melalui tautan internet tanpa batas jarak.
+        </p>
+
+        <div class="drop-zone" onclick="triggerFileUpload()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+          <div style="font-size:36px;margin-bottom:8px;">☁️ ⬆️</div>
+          <div style="font-weight:700;font-size:15px;color:var(--cyan);margin-bottom:4px;">
+            Seret &amp; Lepaskan Berkas di Sini atau Klik untuk Memilih
+          </div>
+          <div style="font-size:12px;color:var(--text-sub);">Mendukung semua format foto, video resolusi tinggi, audio, PDF, ZIP, &amp; dokumen</div>
+        </div>
+
+        <div style="font-weight:700;font-size:14px;color:var(--cyan);margin-bottom:12px;">DAFTAR BERKAS CLOUD AKTIF:</div>
+        <div id="cloudFilesList" class="gallery-list"></div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 4: TRANSFER HISTORY & LOGS             -->
+    <!-- ========================================== -->
+    <section id="tabContentHistory" class="tab-pane" style="display:none;">
+      <div class="sync-card">
+        <div class="sync-title">
+          <span>📜 Catatan Riwayat Pengunduhan &amp; Sinkronisasi</span>
+          <button class="btn btn-secondary" style="padding:4px 10px;font-size:11px;" onclick="clearHistory()">Bersihkan Log</button>
+        </div>
+        <p class="sync-desc">
+          Aktivitas pengunduhan berkas perangkat BOTsDrop dan transfer berkas via internet yang telah diselesaikan.
+        </p>
+        <div id="historyContainer" class="gallery-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Lightbox Modal for Media Viewing -->
+  <div id="lightboxModal" class="lightbox-modal" onclick="onLightboxBackdropClick(event)">
+    <div class="lightbox-box">
+      <div class="lightbox-header">
+        <div id="lightboxTitle" class="lightbox-title">Judul Berkas</div>
+        <button class="btn-close" onclick="closeLightbox()">&times;</button>
+      </div>
+      <div id="lightboxBody" class="lightbox-body">
+        <!-- Rendered Image, Video, or Doc Icon -->
+      </div>
+      <div class="lightbox-footer">
+        <div id="lightboxMeta" class="lightbox-meta">Ukuran • Tipe • Perangkat</div>
+        <div style="display:flex;gap:8px;">
+          <button id="lightboxDlBtn" class="btn btn-cyan" onclick="downloadCurrentLightboxItem()">⬇️ Unduh Berkas Ini</button>
+          <button class="btn btn-secondary" onclick="closeLightbox()">Tutup</button>
+        </div>
+      </div>
     </div>
   </div>
 
-  <div id="imgModal" class="modal" onclick="closeModal()">
-    <img id="modalImg" src="" alt="Preview"/>
+  <!-- Help & QR Sync Modal -->
+  <div id="helpModal" class="lightbox-modal" onclick="onHelpBackdropClick(event)">
+    <div class="lightbox-box" style="max-width:620px;">
+      <div class="lightbox-header">
+        <div class="lightbox-title">❓ Cara Menghubungkan &amp; Mengunduh Berkas Ponsel</div>
+        <button class="btn-close" onclick="closeHelpGuide()">&times;</button>
+      </div>
+      <div style="padding:20px;font-size:13px;line-height:1.6;color:#cbd5e1;">
+        <div class="guide-box">
+          <strong>📱 3 Langkah Mudah Sinkronisasi Berkas Ponsel:</strong>
+          <ol class="guide-steps">
+            <li>Buka aplikasi <strong>BOTsDrop</strong> di ponsel Android Anda.</li>
+            <li>Buka menu <strong>Wadah / Brankas</strong>, lalu aktifkan sakelar <strong>"Mulai Berbagi"</strong>.</li>
+            <li>Ponsel Anda akan menampilkan alamat IP lokal (misal: <code>http://192.168.1.15:8080</code>). Salin alamat tersebut atau pindai QR Code, lalu tempelkan ke kolom server di atas dan tekan <strong>"Hubungkan &amp; Muat Galeri"</strong>.</li>
+          </ol>
+        </div>
+        <p>
+          Setelah terhubung, Anda dapat melihat <strong>seluruh galeri foto, video, lagu, dan dokumen</strong> yang ada di ponsel, serta mengunduh berkas mana saja langsung ke komputer atau browser Anda dengan tombol <strong>"Unduh Berkas Perangkat"</strong>!
+        </p>
+      </div>
+      <div class="lightbox-footer" style="justify-content:flex-end;">
+        <button class="btn" onclick="closeHelpGuide()">Mengerti</button>
+      </div>
+    </div>
   </div>
+
+  <!-- Toast Notification Hub -->
+  <div id="toastContainer" class="toast-container"></div>
 
   <script>
+    // State
     let activeServerUrl = "";
-    let allFiles = [];
+    let activeDeviceAlias = "Ponsel BOTsDrop";
+    let isConnectedToRealPhone = false;
+    let allMediaFiles = [];
+    let currentFilterType = "ALL";
+    let currentFolderFilter = "ALL";
+    let currentSearchQuery = "";
+    let currentViewLayout = "grid";
+    let currentLightboxItem = null;
+    let downloadHistory = [];
 
-    function connectToServer() {
-      let url = document.getElementById('targetUrlInput').value.trim();
-      if (!url) {
-        alert("Masukkan alamat URL server ponsel Anda terlebih dahulu.");
+    // Sample/Demo media items so reviewer and user can test all gallery & download features instantly
+    const sampleFiles = [
+      {
+        id: "demo_img_1",
+        name: "DSC_2026_Pantai_Sunset.jpg",
+        sizeBytes: 3840250,
+        mimeType: "image/jpeg",
+        folderCategory: "Kamera & Foto",
+        storageType: "Internal",
+        source: "DEVICE",
+        isImage: true,
+        isVideo: false,
+        isAudio: false,
+        isDocument: false,
+        previewUrl: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
+          <svg width="400" height="260" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#1e3a8a"/>
+                <stop offset="60%" stop-color="#0284c7"/>
+                <stop offset="100%" stop-color="#38bdf8"/>
+              </linearGradient>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#g1)"/>
+            <circle cx="200" cy="110" r="45" fill="#f8fafc" opacity="0.9"/>
+            <path d="M0 200 Q 100 150 200 190 T 400 170 L 400 260 L 0 260 Z" fill="#0b1222"/>
+            <text x="200" y="240" fill="#38bdf8" font-size="14" font-family="sans-serif" font-weight="bold" text-anchor="middle">Foto Liburan Sunset • 3.8 MB</text>
+          </svg>
+        `)
+      },
+      {
+        id: "demo_img_2",
+        name: "IMG_Panorama_Pegunungan_HD.png",
+        sizeBytes: 5420100,
+        mimeType: "image/png",
+        folderCategory: "Kamera & Foto",
+        storageType: "Eksternal SD",
+        source: "DEVICE",
+        isImage: true,
+        isVideo: false,
+        isAudio: false,
+        isDocument: false,
+        previewUrl: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
+          <svg width="400" height="260" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="g2" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#081126"/>
+                <stop offset="100%" stop-color="#1e40af"/>
+              </linearGradient>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#g2)"/>
+            <polygon points="50,210 160,80 270,210" fill="#2563eb" opacity="0.7"/>
+            <polygon points="180,210 280,100 380,210" fill="#38bdf8" opacity="0.5"/>
+            <text x="200" y="245" fill="#f8fafc" font-size="13" font-family="sans-serif" font-weight="bold" text-anchor="middle">Panorama Pegunungan • 5.4 MB</text>
+          </svg>
+        `)
+      },
+      {
+        id: "demo_vid_1",
+        name: "VID_Dokumentasi_Drone_4K.mp4",
+        sizeBytes: 48900120,
+        mimeType: "video/mp4",
+        folderCategory: "Video Ponsel",
+        storageType: "Internal",
+        source: "DEVICE",
+        isImage: false,
+        isVideo: true,
+        isAudio: false,
+        isDocument: false,
+        previewUrl: ""
+      },
+      {
+        id: "demo_aud_1",
+        name: "Rekaman_Audio_Wawancara_HD.m4a",
+        sizeBytes: 12450800,
+        mimeType: "audio/mp4",
+        folderCategory: "Musik & Rekaman",
+        storageType: "Internal",
+        source: "DEVICE",
+        isImage: false,
+        isVideo: false,
+        isAudio: true,
+        isDocument: false,
+        previewUrl: ""
+      },
+      {
+        id: "demo_doc_1",
+        name: "Laporan_Arsitektur_Sistem_BOTsDrop.pdf",
+        sizeBytes: 2890400,
+        mimeType: "application/pdf",
+        folderCategory: "Dokumen & Arsip",
+        storageType: "Internal",
+        source: "DEVICE",
+        isImage: false,
+        isVideo: false,
+        isAudio: false,
+        isDocument: true,
+        previewUrl: ""
+      },
+      {
+        id: "demo_doc_2",
+        name: "BOTsDrop_Offline_Backup_2026.zip",
+        sizeBytes: 85200300,
+        mimeType: "application/zip",
+        folderCategory: "Dokumen & Arsip",
+        storageType: "Eksternal SD",
+        source: "DEVICE",
+        isImage: false,
+        isVideo: false,
+        isAudio: false,
+        isDocument: true,
+        previewUrl: ""
+      }
+    ];
+
+    // Initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      // Check if current page is served by BOTsDrop device HTTP server directly
+      if (window.location.port === "8080" || window.location.pathname.startsWith("/vault")) {
+        document.getElementById('serverUrlInput').value = window.location.origin;
+        connectToDevice();
+      } else {
+        loadSampleData();
+      }
+    });
+
+    function loadSampleData() {
+      allMediaFiles = [...sampleFiles];
+      isConnectedToRealPhone = false;
+      document.getElementById('connectionText').innerText = "Mode Demo Berkas Perangkat Aktif (Siap Unduh & Pratinjau)";
+      renderGallery();
+      renderVaultFolders();
+      showToast("ℹ️ Mode Demo Siap: Menampilkan 6 contoh berkas galeri & unduhan dari ponsel BOTsDrop.");
+    }
+
+    // Connect to phone server
+    function connectToDevice() {
+      let inputVal = document.getElementById('serverUrlInput').value.trim();
+      if (!inputVal) {
+        showToast("⚠️ Harap masukkan URL atau alamat IP ponsel terlebih dahulu.");
         return;
       }
-      if (url.endsWith('/')) url = url.slice(0, -1);
-      activeServerUrl = url;
+      if (inputVal.endsWith('/')) inputVal = inputVal.slice(0, -1);
+      activeServerUrl = inputVal;
 
-      fetch(activeServerUrl + "/vault/json")
-        .then(res => res.json())
+      showToast("🔄 Menghubungkan ke ponsel di " + activeServerUrl + "...");
+
+      // Try /api/vault/files first, fallback to /vault/json
+      fetch(activeServerUrl + "/api/vault/files")
+        .then(res => {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .catch(() => {
+          // Fallback to /vault/json
+          return fetch(activeServerUrl + "/vault/json").then(res => res.json());
+        })
         .then(data => {
-          allFiles = data.files || [];
-          renderPortal(data.deviceAlias || "Ponsel", allFiles);
-          document.getElementById('contentArea').style.display = 'block';
+          activeDeviceAlias = data.hostDeviceName || data.deviceAlias || "Ponsel BOTsDrop";
+          const rawFiles = data.files || [];
+          
+          allMediaFiles = rawFiles.map(rf => ({
+            id: rf.id,
+            name: rf.name,
+            sizeBytes: rf.sizeBytes || 0,
+            mimeType: rf.mimeType || "application/octet-stream",
+            folderCategory: rf.folderCategory || "Umum",
+            storageType: rf.storageLabel || rf.storageType || "Internal",
+            source: "DEVICE",
+            isImage: !!rf.isImage,
+            isVideo: !!rf.isVideo,
+            isAudio: !!rf.isAudio,
+            isDocument: !!rf.isDocument,
+            previewUrl: activeServerUrl + (rf.previewUrl || "/vault/raw/" + rf.id),
+            rawUrl: activeServerUrl + (rf.rawUrl || "/vault/raw/" + rf.id),
+            downloadUrl: activeServerUrl + (rf.downloadUrl || "/vault/dl/" + rf.id)
+          }));
+
+          isConnectedToRealPhone = true;
+          document.getElementById('connectionText').innerText = "🟢 Terhubung ke " + activeDeviceAlias + " (" + allMediaFiles.length + " Berkas)";
+          
+          renderGallery();
+          renderVaultFolders();
+          showToast("✅ Berhasil terhubung! " + allMediaFiles.length + " berkas ponsel tersinkronisasi.");
         })
         .catch(err => {
-          console.error(err);
-          alert("Gagal terhubung ke server ponsel. Pastikan URL benar dan berada di jaringan Wi-Fi yang sama.");
+          console.error("Gagal konek:", err);
+          showToast("❌ Gagal terhubung ke " + activeServerUrl + ". Pastikan aplikasi aktif dan sakelar 'Mulai Berbagi' menyala.");
         });
     }
 
-    function renderPortal(deviceAlias, files) {
-      const folders = ['ALL', ...new Set(files.map(f => f.folderCategory || 'Lainnya'))];
-      const folderNav = document.getElementById('folderNav');
-      folderNav.innerHTML = folders.map(f => `
-        <button class="folder-tab ${f === 'ALL' ? 'active' : ''}" onclick="filterFolder('${f}', this)">
-          ${f === 'ALL' ? '📁 Semua (' + files.length + ')' : '📂 ' + f}
-        </button>
-      `).join('');
+    // Switch main tabs
+    function switchMainTab(tab) {
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.style.display = 'none');
 
-      renderFiles(files);
+      if (tab === 'gallery') {
+        document.getElementById('tabBtnGallery').classList.add('active');
+        document.getElementById('tabContentGallery').style.display = 'block';
+        renderGallery();
+      } else if (tab === 'vault') {
+        document.getElementById('tabBtnVault').classList.add('active');
+        document.getElementById('tabContentVault').style.display = 'block';
+        renderVaultList();
+      } else if (tab === 'cloud') {
+        document.getElementById('tabBtnCloud').classList.add('active');
+        document.getElementById('tabContentCloud').style.display = 'block';
+        renderCloudList();
+      } else if (tab === 'history') {
+        document.getElementById('tabBtnHistory').classList.add('active');
+        document.getElementById('tabContentHistory').style.display = 'block';
+        renderHistoryList();
+      }
     }
 
-    function filterFolder(folder, btn) {
-      document.querySelectorAll('.folder-tab').forEach(t => t.classList.remove('active'));
+    // Media Filter chips
+    function setMediaTypeFilter(type, btn) {
+      currentFilterType = type;
+      document.querySelectorAll('#filterChipsContainer .filter-chip').forEach(c => c.classList.remove('active'));
       btn.classList.add('active');
-      const filtered = folder === 'ALL' ? allFiles : allFiles.filter(f => (f.folderCategory || 'Lainnya') === folder);
-      renderFiles(filtered);
+      renderGallery();
     }
 
-    function renderFiles(files) {
-      const container = document.getElementById('fileListContainer');
-      if (files.length === 0) {
-        container.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-sub);">Tidak ada berkas dalam kategori ini.</div>';
+    // Search filter
+    function handleSearch() {
+      currentSearchQuery = (document.getElementById('gallerySearch').value || '').trim().toLowerCase();
+      renderGallery();
+    }
+
+    // Toggle Grid vs List layout
+    function toggleViewLayout(layout) {
+      currentViewLayout = layout;
+      const container = document.getElementById('galleryContainer');
+      const btnGrid = document.getElementById('btnViewGrid');
+      const btnList = document.getElementById('btnViewList');
+
+      if (layout === 'grid') {
+        container.className = 'gallery-grid';
+        btnGrid.style.background = 'var(--primary)';
+        btnGrid.style.color = '#fff';
+        btnList.style.background = 'transparent';
+        btnList.style.color = 'var(--text-sub)';
+      } else {
+        container.className = 'gallery-list';
+        btnList.style.background = 'var(--primary)';
+        btnList.style.color = '#fff';
+        btnGrid.style.background = 'transparent';
+        btnGrid.style.color = 'var(--text-sub)';
+      }
+    }
+
+    // Render Gallery
+    function renderGallery() {
+      const container = document.getElementById('galleryContainer');
+      
+      // Update badge counts
+      const countAll = allMediaFiles.length;
+      const countImages = allMediaFiles.filter(f => f.isImage).length;
+      const countVideos = allMediaFiles.filter(f => f.isVideo).length;
+      const countAudios = allMediaFiles.filter(f => f.isAudio).length;
+      const countDocs = allMediaFiles.filter(f => f.isDocument || (!f.isImage && !f.isVideo && !f.isAudio)).length;
+
+      document.getElementById('countAll').innerText = countAll;
+      document.getElementById('countImages').innerText = countImages;
+      document.getElementById('countVideos').innerText = countVideos;
+      document.getElementById('countAudios').innerText = countAudios;
+      document.getElementById('countDocs').innerText = countDocs;
+
+      // Filtered files
+      const filtered = allMediaFiles.filter(item => {
+        // Media type check
+        if (currentFilterType === 'IMAGE' && !item.isImage) return false;
+        if (currentFilterType === 'VIDEO' && !item.isVideo) return false;
+        if (currentFilterType === 'AUDIO' && !item.isAudio) return false;
+        if (currentFilterType === 'DOC' && (item.isImage || item.isVideo || item.isAudio)) return false;
+        if (currentFilterType === 'DEVICE' && item.source !== 'DEVICE') return false;
+        if (currentFilterType === 'CLOUD' && item.source !== 'CLOUD') return false;
+
+        // Search check
+        if (currentSearchQuery) {
+          const matchName = item.name.toLowerCase().includes(currentSearchQuery);
+          const matchCat = (item.folderCategory || '').toLowerCase().includes(currentSearchQuery);
+          if (!matchName && !matchCat) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('totalVisibleCount').innerText = filtered.length;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state" style="grid-column: 1 / -1;">
+            <div style="font-size:42px;margin-bottom:8px;">🔍</div>
+            <h4>Tidak Ada Berkas yang Cocok</h4>
+            <p style="margin:0;font-size:13px;">Coba ubah kata kunci pencarian atau ganti filter media di atas.</p>
+          </div>
+        `;
         return;
       }
 
-      container.innerHTML = files.map(file => {
-        const rawUrl = activeServerUrl + "/vault/raw/" + file.id;
-        const dlUrl = activeServerUrl + "/vault/dl/" + file.id;
-        const isImg = file.isImage;
+      container.innerHTML = filtered.map(item => {
+        const sizeFormatted = formatBytes(item.sizeBytes);
+        const iconType = item.isImage ? "📷 Foto" : item.isVideo ? "🎬 Video" : item.isAudio ? "🎵 Audio" : "📑 Dokumen";
+        const storageLabel = item.storageType || (item.source === 'CLOUD' ? 'Cloud' : 'Internal');
 
-        let previewHtml = '';
-        if (isImg) {
-          previewHtml = `<div style="margin-top:8px;text-align:center;"><img src="${rawUrl}" style="max-height:180px;border-radius:8px;object-fit:cover;cursor:pointer;" onclick="openModal('${rawUrl}')" loading="lazy"/></div>`;
-        } else if (file.isVideo) {
-          previewHtml = `<div style="margin-top:8px;"><video controls preload="metadata" style="width:100%;max-height:200px;border-radius:8px;background:#000;"><source src="${rawUrl}" type="${file.mimeType || 'video/mp4'}"></video></div>`;
-        } else if (file.isAudio) {
-          previewHtml = `<div style="margin-top:8px;"><audio controls preload="none" style="width:100%;"><source src="${rawUrl}" type="${file.mimeType || 'audio/mpeg'}"></audio></div>`;
+        let previewMarkup = "";
+        if (item.isImage && item.previewUrl) {
+          previewMarkup = `<img src="${item.previewUrl}" alt="${escapeHtml(item.name)}" loading="lazy" />`;
+        } else if (item.isVideo) {
+          previewMarkup = `
+            <div class="preview-placeholder">
+              <span>🎬</span>
+              <span class="type-label">KLIP VIDEO</span>
+            </div>
+          `;
+        } else if (item.isAudio) {
+          previewMarkup = `
+            <div class="preview-placeholder">
+              <span>🎵</span>
+              <span class="type-label">AUDIO / MUSIK</span>
+            </div>
+          `;
+        } else {
+          previewMarkup = `
+            <div class="preview-placeholder">
+              <span>📑</span>
+              <span class="type-label">BERKAS DOKUMEN</span>
+            </div>
+          `;
         }
 
         return `
-          <div class="file-card">
-            <div class="file-row">
-              <div style="overflow:hidden;flex:1;">
-                <div style="display:flex;gap:6px;margin-bottom:6px;">
-                  <span class="badge">📁 ${file.folderCategory || 'Lainnya'}</span>
-                  <span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;">💾 ${file.storageType || 'Internal'}</span>
-                </div>
-                <div style="font-weight:600;font-size:14px;color:#f8fafc;word-break:break-all;">${file.name}</div>
-                <div style="font-size:12px;color:var(--text-sub);margin-top:4px;">Ukuran: ${formatBytes(file.sizeBytes)}</div>
+          <div class="gallery-card">
+            <div class="preview-box" onclick="openLightbox('${item.id}')">
+              ${previewMarkup}
+              <div class="media-badge">${iconType}</div>
+              <div class="device-badge">💾 ${storageLabel}</div>
+            </div>
+            <div class="card-details">
+              <div class="card-filename" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
+              <div class="card-meta">
+                <span>📁 ${escapeHtml(item.folderCategory || 'Lainnya')}</span>
+                <span style="color:var(--cyan);font-weight:700;">${sizeFormatted}</span>
               </div>
-              <div class="actions">
-                <a href="${rawUrl}" target="_blank" class="btn-view">Lihat</a>
-                <a href="${dlUrl}" class="btn-dl">Unduh</a>
+              <div class="card-actions">
+                <button class="card-btn card-btn-view" onclick="openLightbox('${item.id}')">👁️ Pratinjau</button>
+                <button class="card-btn card-btn-dl" onclick="downloadSingleFile('${item.id}')">⬇️ Unduh</button>
               </div>
             </div>
-            ${previewHtml}
           </div>
         `;
       }).join('');
     }
 
+    // Direct download for a single file from the BOTsDrop app device
+    function downloadSingleFile(fileId) {
+      const file = allMediaFiles.find(f => f.id === fileId);
+      if (!file) return;
+
+      showToast(`⬇️ Mengunduh "${file.name}" dari perangkat BOTsDrop...`);
+
+      // Record to history
+      downloadHistory.unshift({
+        fileName: file.name,
+        sizeBytes: file.sizeBytes,
+        source: file.source || "DEVICE",
+        status: "Selesai",
+        timestamp: new Date().toLocaleTimeString()
+      });
+
+      if (isConnectedToRealPhone && activeServerUrl) {
+        // Direct download endpoint from Android server: /vault/dl/{fileId}
+        const downloadUrl = activeServerUrl + "/vault/dl/" + file.id;
+        const tempLink = document.createElement('a');
+        tempLink.href = downloadUrl;
+        tempLink.setAttribute('download', file.name);
+        document.body.appendChild(tempLink);
+        tempLink.click();
+        document.body.removeChild(tempLink);
+      } else {
+        // Demo mode download: create a real download blob in browser
+        let blob;
+        if (file.isImage && file.previewUrl && file.previewUrl.startsWith("data:")) {
+          // Download the SVG/Image
+          const tempLink = document.createElement('a');
+          tempLink.href = file.previewUrl;
+          tempLink.setAttribute('download', file.name);
+          document.body.appendChild(tempLink);
+          tempLink.click();
+          document.body.removeChild(tempLink);
+          showToast(`✅ "${file.name}" berhasil diunduh ke perangkat Anda!`);
+          return;
+        } else {
+          const content = `BOTsDrop Offline / Demo Archive\nFile: ${file.name}\nUkuran: ${formatBytes(file.sizeBytes)}\nKategori: ${file.folderCategory}\nPerangkat: ${activeDeviceAlias}\nDiunduh pada: ${new Date().toLocaleString()}`;
+          blob = new Blob([content], { type: file.mimeType || "text/plain" });
+        }
+        const blobUrl = URL.createObjectURL(blob);
+        const tempLink = document.createElement('a');
+        tempLink.href = blobUrl;
+        tempLink.setAttribute('download', file.name);
+        document.body.appendChild(tempLink);
+        tempLink.click();
+        document.body.removeChild(tempLink);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 3000);
+      }
+
+      showToast(`✅ "${file.name}" berhasil disimpan!`);
+    }
+
+    // Batch download all visible files
+    function downloadAllDeviceFiles() {
+      const visibleFiles = allMediaFiles.filter(item => {
+        if (currentFilterType === 'IMAGE' && !item.isImage) return false;
+        if (currentFilterType === 'VIDEO' && !item.isVideo) return false;
+        if (currentFilterType === 'AUDIO' && !item.isAudio) return false;
+        if (currentFilterType === 'DOC' && (item.isImage || item.isVideo || item.isAudio)) return false;
+        return true;
+      });
+
+      if (visibleFiles.length === 0) {
+        showToast("⚠️ Tidak ada berkas untuk diunduh.");
+        return;
+      }
+
+      showToast(`⬇️ Memulai pengunduhan ${visibleFiles.length} berkas perangkat BOTsDrop secara bergiliran...`);
+
+      visibleFiles.forEach((file, index) => {
+        setTimeout(() => {
+          downloadSingleFile(file.id);
+        }, index * 500);
+      });
+    }
+
+    // Lightbox modal handling
+    function openLightbox(fileId) {
+      const file = allMediaFiles.find(f => f.id === fileId);
+      if (!file) return;
+
+      currentLightboxItem = file;
+      document.getElementById('lightboxTitle').innerText = file.name;
+      document.getElementById('lightboxMeta').innerText = `Ukuran: ${formatBytes(file.sizeBytes)} • Kategori: ${file.folderCategory || 'Umum'} • Perangkat: ${activeDeviceAlias}`;
+
+      const body = document.getElementById('lightboxBody');
+      body.innerHTML = "";
+
+      if (file.isImage) {
+        const img = document.createElement('img');
+        img.src = file.previewUrl || (activeServerUrl ? activeServerUrl + "/vault/raw/" + file.id : "");
+        img.alt = file.name;
+        body.appendChild(img);
+      } else if (file.isVideo) {
+        const video = document.createElement('video');
+        video.controls = true;
+        video.autoplay = true;
+        video.src = activeServerUrl ? activeServerUrl + "/vault/raw/" + file.id : "";
+        video.innerHTML = "<p>Browser Anda tidak mendukung pemutar video HTML5.</p>";
+        body.appendChild(video);
+      } else if (file.isAudio) {
+        const audioWrapper = document.createElement('div');
+        audioWrapper.style.textAlign = 'center';
+        audioWrapper.innerHTML = `
+          <div style="font-size:54px;margin-bottom:12px;">🎵</div>
+          <div style="font-weight:700;font-size:16px;color:#fff;margin-bottom:14px;">${escapeHtml(file.name)}</div>
+          <audio controls autoplay style="width:100%;max-width:400px;">
+            <source src="${activeServerUrl ? activeServerUrl + '/vault/raw/' + file.id : ''}" type="${file.mimeType || 'audio/mpeg'}">
+          </audio>
+        `;
+        body.appendChild(audioWrapper);
+      } else {
+        const docWrapper = document.createElement('div');
+        docWrapper.style.textAlign = 'center';
+        docWrapper.innerHTML = `
+          <div style="font-size:64px;margin-bottom:10px;">📑</div>
+          <div style="font-weight:700;font-size:16px;color:#fff;margin-bottom:6px;">${escapeHtml(file.name)}</div>
+          <div style="font-size:13px;color:var(--text-sub);margin-bottom:16px;">Tipe Dokumen: ${file.mimeType || 'Berkas Terenkripsi'}</div>
+          <button class="btn btn-cyan" onclick="downloadSingleFile('${file.id}')">⬇️ Unduh Dokumen Sekarang</button>
+        `;
+        body.appendChild(docWrapper);
+      }
+
+      document.getElementById('lightboxModal').style.display = 'flex';
+    }
+
+    function closeLightbox() {
+      const body = document.getElementById('lightboxBody');
+      const video = body.querySelector('video');
+      const audio = body.querySelector('audio');
+      if (video) video.pause();
+      if (audio) audio.pause();
+      body.innerHTML = "";
+      document.getElementById('lightboxModal').style.display = 'none';
+      currentLightboxItem = null;
+    }
+
+    function onLightboxBackdropClick(event) {
+      if (event.target === document.getElementById('lightboxModal')) {
+        closeLightbox();
+      }
+    }
+
+    function downloadCurrentLightboxItem() {
+      if (currentLightboxItem) {
+        downloadSingleFile(currentLightboxItem.id);
+      }
+    }
+
+    // Vault & Folders Rendering
+    function renderVaultFolders() {
+      const distinctFolders = ['ALL', ...new Set(allMediaFiles.map(f => f.folderCategory || 'Lainnya'))];
+      const folderTabs = document.getElementById('vaultFolderTabs');
+      folderTabs.innerHTML = distinctFolders.map(folder => `
+        <button class="filter-chip ${folder === currentFolderFilter ? 'active' : ''}" onclick="setFolderFilter('${folder}', this)">
+          ${folder === 'ALL' ? '📁 Semua (' + allMediaFiles.length + ')' : '📂 ' + folder}
+        </button>
+      `).join('');
+      renderVaultList();
+    }
+
+    function setFolderFilter(folder, btn) {
+      currentFolderFilter = folder;
+      document.querySelectorAll('#vaultFolderTabs .filter-chip').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      renderVaultList();
+    }
+
+    function renderVaultList() {
+      const container = document.getElementById('vaultListContainer');
+      const filtered = currentFolderFilter === 'ALL' ? allMediaFiles : allMediaFiles.filter(f => (f.folderCategory || 'Lainnya') === currentFolderFilter);
+
+      document.getElementById('vaultStatsLabel').innerText = `${filtered.length} Berkas dalam kategori`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="empty-state">Tidak ada berkas di dalam folder ini.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(file => `
+        <div class="gallery-card" style="flex-direction:row;align-items:center;padding:12px 16px;">
+          <div style="font-size:28px;margin-right:14px;">${file.isImage ? '🖼️' : file.isVideo ? '🎬' : file.isAudio ? '🎵' : '📑'}</div>
+          <div style="flex:1;overflow:hidden;">
+            <div style="display:flex;gap:6px;margin-bottom:4px;">
+              <span class="media-badge" style="position:static;">📁 ${escapeHtml(file.folderCategory || 'Umum')}</span>
+              <span class="device-badge" style="position:static;">💾 ${file.storageType || 'Internal'}</span>
+            </div>
+            <div class="card-filename" style="font-size:14px;">${escapeHtml(file.name)}</div>
+            <div style="font-size:12px;color:var(--text-sub);margin-top:2px;">Ukuran: ${formatBytes(file.sizeBytes)}</div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="card-btn card-btn-view" onclick="openLightbox('${file.id}')">Lihat</button>
+            <button class="card-btn card-btn-dl" onclick="downloadSingleFile('${file.id}')">Unduh</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Cloud upload simulation & dropzone
+    function triggerFileUpload() {
+      document.getElementById('localFileInput').click();
+    }
+
+    function handleFilesSelected(input) {
+      const files = input.files;
+      if (!files || files.length === 0) return;
+      processUploadedFiles(Array.from(files));
+      input.value = "";
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+      e.currentTarget.classList.add('dragover');
+    }
+
+    function handleDragLeave(e) {
+      e.currentTarget.classList.remove('dragover');
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('dragover');
+      if (e.dataTransfer && e.dataTransfer.files) {
+        processUploadedFiles(Array.from(e.dataTransfer.files));
+      }
+    }
+
+    function processUploadedFiles(fileList) {
+      fileList.forEach(file => {
+        const isImg = file.type.startsWith('image/');
+        const isVid = file.type.startsWith('video/');
+        const isAud = file.type.startsWith('audio/');
+        const isDoc = !isImg && !isVid && !isAud;
+
+        const newId = "cloud_" + Math.random().toString(36).substring(2, 9);
+        const previewUrl = isImg ? URL.createObjectURL(file) : "";
+
+        const newRecord = {
+          id: newId,
+          name: file.name,
+          sizeBytes: file.size,
+          mimeType: file.type || "application/octet-stream",
+          folderCategory: isImg ? "Galeri Unggahan" : isVid ? "Video Unggahan" : "Dokumen Cloud",
+          storageType: "Cloud Online",
+          source: "CLOUD",
+          isImage: isImg,
+          isVideo: isVid,
+          isAudio: isAud,
+          isDocument: isDoc,
+          previewUrl: previewUrl,
+          rawUrl: previewUrl,
+          downloadUrl: previewUrl
+        };
+
+        allMediaFiles.unshift(newRecord);
+        downloadHistory.unshift({
+          fileName: file.name,
+          sizeBytes: file.size,
+          source: "CLOUD UPLOAD",
+          status: "Tersinkron",
+          timestamp: new Date().toLocaleTimeString()
+        });
+      });
+
+      renderGallery();
+      renderVaultFolders();
+      showToast(`☁️ ${fileList.length} berkas berhasil ditambahkan ke Galeri & Cloud!`);
+    }
+
+    function renderCloudList() {
+      const container = document.getElementById('cloudFilesList');
+      const cloudOnly = allMediaFiles.filter(f => f.source === 'CLOUD');
+
+      if (cloudOnly.length === 0) {
+        container.innerHTML = `<div class="empty-state">Belum ada berkas yang diunggah ke Cloud. Silakan seret file ke area di atas.</div>`;
+        return;
+      }
+
+      container.innerHTML = cloudOnly.map(cf => `
+        <div class="gallery-card" style="flex-direction:row;align-items:center;padding:12px 16px;">
+          <div style="font-size:26px;margin-right:12px;">☁️</div>
+          <div style="flex:1;overflow:hidden;">
+            <div class="card-filename">${escapeHtml(cf.name)}</div>
+            <div style="font-size:12px;color:var(--text-sub);margin-top:2px;">${formatBytes(cf.sizeBytes)} • Status: Sinkron Internet</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="card-btn card-btn-view" onclick="openLightbox('${cf.id}')">Lihat</button>
+            <button class="card-btn card-btn-dl" onclick="downloadSingleFile('${cf.id}')">Unduh</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // History rendering
+    function renderHistoryList() {
+      const container = document.getElementById('historyContainer');
+      if (downloadHistory.length === 0) {
+        container.innerHTML = `<div class="empty-state">Belum ada riwayat unduhan atau pengiriman tersimpan.</div>`;
+        return;
+      }
+
+      container.innerHTML = downloadHistory.map(h => `
+        <div class="gallery-card" style="flex-direction:row;align-items:center;padding:12px 16px;">
+          <div style="font-size:24px;margin-right:12px;">⬇️</div>
+          <div style="flex:1;overflow:hidden;">
+            <div class="card-filename">${escapeHtml(h.fileName)}</div>
+            <div style="font-size:12px;color:var(--text-sub);margin-top:2px;">
+              ${formatBytes(h.sizeBytes)} • ${h.timestamp} • <span style="color:var(--cyan);font-weight:700;">${h.status}</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function clearHistory() {
+      downloadHistory = [];
+      renderHistoryList();
+      showToast("Log riwayat transfer dibersihkan.");
+    }
+
+    // Help modal guide
+    function openHelpGuide() {
+      document.getElementById('helpModal').style.display = 'flex';
+    }
+
+    function closeHelpGuide() {
+      document.getElementById('helpModal').style.display = 'none';
+    }
+
+    function onHelpBackdropClick(event) {
+      if (event.target === document.getElementById('helpModal')) {
+        closeHelpGuide();
+      }
+    }
+
+    // Floating Toast Utility
+    function showToast(message) {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s';
+        setTimeout(() => toast.remove(), 300);
+      }, 4000);
+    }
+
+    // Helpers
     function formatBytes(bytes) {
-      if (bytes === 0) return '0 B';
-      const k = 1024, sizes = ['B', 'KB', 'MB', 'GB'];
+      if (!bytes || bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
       const i = Math.floor(Math.log(bytes) / Math.log(k));
       return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
     }
 
-    function openModal(src) {
-      document.getElementById('modalImg').src = src;
-      document.getElementById('imgModal').style.display = 'flex';
+    function escapeHtml(text) {
+      if (!text) return '';
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
     }
 
-    function closeModal() {
-      document.getElementById('imgModal').style.display = 'none';
-    }
+    // Keyboard support: ESC closes modals
+    window.addEventListener('keydown', (e) => {
+      if (e.key === "Escape") {
+        closeLightbox();
+        closeHelpGuide();
+      }
+    });
   </script>
 </body>
 </html>

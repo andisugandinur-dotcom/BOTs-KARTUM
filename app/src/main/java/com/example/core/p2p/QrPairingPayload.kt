@@ -63,10 +63,16 @@ object QrPairingCodec {
             return decodeStandardWifiQr(trimmed)?.copy(rawText = trimmed)
         }
         if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
-            return QrPairingPayload(
-                deviceName = "Tautan Web / Penyimpanan",
-                rawText = trimmed
-            )
+            val isVaultUrl = trimmed.contains("/vault", ignoreCase = true) ||
+                trimmed.contains(":8080") ||
+                trimmed.contains("botsdrop", ignoreCase = true)
+            if (isVaultUrl) {
+                return QrPairingPayload(
+                    deviceName = "Tautan Web / Penyimpanan",
+                    rawText = trimmed
+                )
+            }
+            return null
         }
         return null
     }
