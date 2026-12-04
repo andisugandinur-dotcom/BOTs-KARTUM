@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">BOTsDrop</string>
+    <string name="nav_send">Transfer</string>
+    <string name="nav_receive">Terima</string>
+    <string name="nav_devices">Perangkat</string>
+    <string name="nav_cloud">Cloud</string>
+    <string name="nav_history">Riwayat</string>
+    <string name="nav_settings">Pengaturan</string>
+    <string name="notification_channel_name">Progres Transfer Wi-Fi Direct</string>
+    <string name="notification_channel_desc">Notifikasi progres transfer file terenkripsi yang sedang berjalan</string>
+    <string name="notification_result_channel_name">Status Selesai &amp; Galat Transfer</string>
+    <string name="notification_result_channel_desc">Pemberitahuan saat pengiriman atau penerimaan file berhasil maupun gagal</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "BOTsDrop",
+  "description": "Aplikasi transfer file cepat dan aman antar perangkat menggunakan Wi-Fi Direct dengan enkripsi end-to-end AES-256-GCM.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

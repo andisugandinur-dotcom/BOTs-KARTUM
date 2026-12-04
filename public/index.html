@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+  <title>BOTsDrop • Web Companion & Sync Portal</title>
+  <style>
+    :root {
+      --bg-color: #040814;
+      --surface-color: #0b1222;
+      --surface-high: #172340;
+      --primary-color: #3b82f6;
+      --primary-hover: #2563eb;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --border-color: rgba(255, 255, 255, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg-color);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .app-header {
+      background: linear-gradient(135deg, #1e48c8 0%, #040814 100%);
+      border-bottom: 1px solid var(--border-color);
+      padding: 20px 16px;
+      text-align: center;
+      position: relative;
+    }
+    .app-header h1 {
+      margin: 0 0 6px 0;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+    .app-header p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-sub);
+    }
+    .main-container {
+      max-width: 720px;
+      margin: 0 auto;
+      width: 100%;
+      padding: 16px;
+      flex: 1;
+    }
+    .connect-card {
+      background: var(--surface-color);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5);
+    }
+    .connect-card h3 {
+      margin: 0 0 10px 0;
+      font-size: 16px;
+      color: #60a5fa;
+    }
+    .input-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .input-group input {
+      flex: 1;
+      background: #090f1e;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: white;
+      font-size: 14px;
+      outline: none;
+    }
+    .input-group input:focus {
+      border-color: var(--primary-color);
+    }
+    .btn {
+      background: var(--primary-color);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: var(--primary-hover); }
+    .folder-nav {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+      scrollbar-width: thin;
+    }
+    .folder-tab {
+      background: var(--surface-color);
+      color: var(--text-sub);
+      border: 1px solid var(--border-color);
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .folder-tab.active {
+      background: var(--primary-color);
+      color: #ffffff;
+      border-color: #60a5fa;
+    }
+    .file-card {
+      background: var(--surface-color);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3);
+    }
+    .file-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(59, 130, 246, 0.15);
+      color: #60a5fa;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .actions {
+      display: flex;
+      gap: 6px;
+    }
+    .actions a {
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+    }
+    .btn-view { background: #334155; color: #f8fafc; }
+    .btn-dl { background: var(--primary-color); color: #ffffff; }
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0; top: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.9);
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .modal img { max-width: 95%; max-height: 85vh; border-radius: 8px; }
+    .help-box {
+      background: rgba(30, 72, 200, 0.15);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+    .help-box strong { color: #60a5fa; }
+  </style>
+</head>
+<body>
+  <div class="app-header">
+    <h1>BOTsDrop Web Companion</h1>
+    <p>Portal Web Sinkronisasi &amp; Manajemen Berkas Terhubung</p>
+  </div>
+
+  <div class="main-container">
+    <div class="connect-card">
+      <h3>🔗 Hubungkan ke Aplikasi Ponsel</h3>
+      <p style="margin:0 0 8px 0; font-size:13px; color:var(--text-sub);">
+        Masukkan alamat server atau tautan HTTP yang dihasilkan dari menu <strong>Penyimpanan Internal &amp; Eksternal</strong> di aplikasi Android BOTsDrop.
+      </p>
+      <div class="input-group">
+        <input type="text" id="targetUrlInput" placeholder="Contoh: http://192.168.1.15:8080" />
+        <button class="btn" onclick="connectToServer()">Hubungkan</button>
+      </div>
+    </div>
+
+    <div class="help-box">
+      <strong>💡 Panduan Singkat Sinkronisasi:</strong><br/>
+      1. Buka aplikasi <strong>BOTsDrop</strong> di ponsel Anda.<br/>
+      2. Masuk ke menu <strong>Penyimpanan Internal &amp; Eksternal</strong>.<br/>
+      3. Ketuk tombol <strong>Mulai Berbagi (Server Web)</strong> untuk menghasilkan URL &amp; QR Code.<br/>
+      4. Ketik URL tersebut di atas atau pindai QR Code untuk menjelajahi dan mengunduh berkas secara langsung!
+    </div>
+
+    <div id="contentArea" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div style="font-size:14px; font-weight:700; color:var(--text-sub);">KATEGORI FOLDER</div>
+        <div id="serverStatus" style="font-size:12px; color:#34d399; font-weight:600;">Terhubung</div>
+      </div>
+      <div class="folder-nav" id="folderNav">
+        <button class="folder-tab active" onclick="filterFolder('ALL', this)">Semua Berkas</button>
+      </div>
+
+      <div style="margin-bottom:10px; font-size:14px; font-weight:700; color:var(--text-sub);">DAFTAR BERKAS</div>
+      <div id="fileListContainer"></div>
+    </div>
+  </div>
+
+  <div id="imgModal" class="modal" onclick="closeModal()">
+    <img id="modalImg" src="" alt="Preview"/>
+  </div>
+
+  <script>
+    let activeServerUrl = "";
+    let allFiles = [];
+
+    function connectToServer() {
+      let url = document.getElementById('targetUrlInput').value.trim();
+      if (!url) {
+        alert("Masukkan alamat URL server ponsel Anda terlebih dahulu.");
+        return;
+      }
+      if (url.endsWith('/')) url = url.slice(0, -1);
+      activeServerUrl = url;
+
+      fetch(activeServerUrl + "/vault/json")
+        .then(res => res.json())
+        .then(data => {
+          allFiles = data.files || [];
+          renderPortal(data.deviceAlias || "Ponsel", allFiles);
+          document.getElementById('contentArea').style.display = 'block';
+        })
+        .catch(err => {
+          console.error(err);
+          alert("Gagal terhubung ke server ponsel. Pastikan URL benar dan berada di jaringan Wi-Fi yang sama.");
+        });
+    }
+
+    function renderPortal(deviceAlias, files) {
+      const folders = ['ALL', ...new Set(files.map(f => f.folderCategory || 'Lainnya'))];
+      const folderNav = document.getElementById('folderNav');
+      folderNav.innerHTML = folders.map(f => `
+        <button class="folder-tab ${f === 'ALL' ? 'active' : ''}" onclick="filterFolder('${f}', this)">
+          ${f === 'ALL' ? '📁 Semua (' + files.length + ')' : '📂 ' + f}
+        </button>
+      `).join('');
+
+      renderFiles(files);
+    }
+
+    function filterFolder(folder, btn) {
+      document.querySelectorAll('.folder-tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      const filtered = folder === 'ALL' ? allFiles : allFiles.filter(f => (f.folderCategory || 'Lainnya') === folder);
+      renderFiles(filtered);
+    }
+
+    function renderFiles(files) {
+      const container = document.getElementById('fileListContainer');
+      if (files.length === 0) {
+        container.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-sub);">Tidak ada berkas dalam kategori ini.</div>';
+        return;
+      }
+
+      container.innerHTML = files.map(file => {
+        const rawUrl = activeServerUrl + "/vault/raw/" + file.id;
+        const dlUrl = activeServerUrl + "/vault/dl/" + file.id;
+        const isImg = file.isImage;
+
+        let previewHtml = '';
+        if (isImg) {
+          previewHtml = `<div style="margin-top:8px;text-align:center;"><img src="${rawUrl}" style="max-height:180px;border-radius:8px;object-fit:cover;cursor:pointer;" onclick="openModal('${rawUrl}')" loading="lazy"/></div>`;
+        } else if (file.isVideo) {
+          previewHtml = `<div style="margin-top:8px;"><video controls preload="metadata" style="width:100%;max-height:200px;border-radius:8px;background:#000;"><source src="${rawUrl}" type="${file.mimeType || 'video/mp4'}"></video></div>`;
+        } else if (file.isAudio) {
+          previewHtml = `<div style="margin-top:8px;"><audio controls preload="none" style="width:100%;"><source src="${rawUrl}" type="${file.mimeType || 'audio/mpeg'}"></audio></div>`;
+        }
+
+        return `
+          <div class="file-card">
+            <div class="file-row">
+              <div style="overflow:hidden;flex:1;">
+                <div style="display:flex;gap:6px;margin-bottom:6px;">
+                  <span class="badge">📁 ${file.folderCategory || 'Lainnya'}</span>
+                  <span class="badge" style="background:rgba(59,130,246,0.15);color:#60a5fa;">💾 ${file.storageType || 'Internal'}</span>
+                </div>
+                <div style="font-weight:600;font-size:14px;color:#f8fafc;word-break:break-all;">${file.name}</div>
+                <div style="font-size:12px;color:var(--text-sub);margin-top:4px;">Ukuran: ${formatBytes(file.sizeBytes)}</div>
+              </div>
+              <div class="actions">
+                <a href="${rawUrl}" target="_blank" class="btn-view">Lihat</a>
+                <a href="${dlUrl}" class="btn-dl">Unduh</a>
+              </div>
+            </div>
+            ${previewHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024, sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    function openModal(src) {
+      document.getElementById('modalImg').src = src;
+      document.getElementById('imgModal').style.display = 'flex';
+    }
+
+    function closeModal() {
+      document.getElementById('imgModal').style.display = 'none';
+    }
+  </script>
+</body>
+</html>

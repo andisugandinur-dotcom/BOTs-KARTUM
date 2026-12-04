@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path name="received_internal_botsdrop" path="BOTsDrop/" />
+    <files-path name="received_internal" path="KilatDrop/" />
+    <files-path name="shared_vault" path="shared_vault/" />
+    <files-path name="all_internal" path="." />
+    <cache-path name="cache_files" path="." />
+    <external-files-path name="received_external_botsdrop" path="Download/BOTsDrop/" />
+    <external-files-path name="received_external" path="Download/KilatDrop/" />
+    <external-path name="downloads_public_botsdrop" path="Download/BOTsDrop/" />
+    <external-path name="downloads_public" path="Download/KilatDrop/" />
+</paths>
