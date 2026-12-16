@@ -10,6 +10,10 @@ import android.os.StatFs
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import com.example.core.network.BotsDropDeviceTelemetry
+import com.example.core.network.DeviceIpResolver
+import com.example.core.network.DeviceTelemetryManager
+import com.example.core.network.LiveFleetSnapshot
 import com.example.core.transfer.FormatUtils
 import com.example.core.transfer.OnlineTransferEngine
 import com.example.core.transfer.TransferRateTracker
@@ -51,13 +55,20 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class SharedVaultManager(
     private val context: Context,
-    private val historyRepository: TransferHistoryRepository? = null
+    private val historyRepository: TransferHistoryRepository? = null,
+    private val deviceTelemetryManager: DeviceTelemetryManager? = null
 ) {
     companion object {
         const val DEFAULT_VAULT_PORT = 8080
         private const val CHUNK_SIZE = 64 * 1024
         private const val SOCKET_TIMEOUT_MS = 25_000
+        private const val MAX_HEARTBEAT_BODY_BYTES = 64 * 1024
     }
+
+    @Volatile
+    var isTelemetryShareEnabled: Boolean = true
+    @Volatile
+    var isTelemetryLocationEnabled: Boolean = true
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val vaultDir = File(context.filesDir, "shared_vault").apply { mkdirs() }
@@ -1059,10 +1070,29 @@ class SharedVaultManager(
         }
     }
 
-    fun startHosting(deviceAlias: String, preferredPort: Int = DEFAULT_VAULT_PORT): SharedVaultState {
+    fun startTelemetryMonitorServer(
+        deviceAlias: String,
+        preferredPort: Int = DEFAULT_VAULT_PORT
+    ): SharedVaultState {
+        val current = _vaultState.value
+        if (current.isHosting && serverSocket?.isClosed == false) {
+            return current
+        }
+        return startHosting(
+            deviceAlias = deviceAlias,
+            preferredPort = preferredPort,
+            allowEmpty = true
+        )
+    }
+
+    fun startHosting(
+        deviceAlias: String,
+        preferredPort: Int = DEFAULT_VAULT_PORT,
+        allowEmpty: Boolean = false
+    ): SharedVaultState {
         stopHosting()
         val files = _vaultState.value.allHostFiles
-        if (files.isEmpty()) {
+        if (!allowEmpty && files.isEmpty()) {
             val state = _vaultState.value.copy(
                 errorMessage = "Pilih atau unggah file ke Penyimpanan Internal atau Eksternal terlebih dahulu sebelum mengaktifkan berbagi."
             )
@@ -1132,11 +1162,11 @@ class SharedVaultManager(
         socket.use { client ->
             runCatching {
                 client.soTimeout = SOCKET_TIMEOUT_MS
-                val reader = BufferedReader(InputStreamReader(client.getInputStream(), Charsets.UTF_8))
-                val requestLine = reader.readLine()?.trim() ?: return@runCatching
+                val inStream = BufferedInputStream(client.getInputStream(), CHUNK_SIZE)
+                val requestLine = readHttpLine(inStream)?.trim() ?: return@runCatching
                 val headers = mutableMapOf<String, String>()
                 while (true) {
-                    val line = reader.readLine() ?: break
+                    val line = readHttpLine(inStream) ?: break
                     if (line.isEmpty()) break
                     val separator = line.indexOf(':')
                     if (separator > 0) {
@@ -1153,14 +1183,14 @@ class SharedVaultManager(
 
                 when {
                     method == "OPTIONS" -> {
-                        val headers = (
+                        val corsHeaders = (
                             "HTTP/1.1 204 No Content\r\n" +
                                 "Access-Control-Allow-Origin: *\r\n" +
                                 "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
                                 "Access-Control-Allow-Headers: *\r\n" +
                                 "Connection: close\r\n\r\n"
                         ).toByteArray(Charsets.UTF_8)
-                        out.write(headers)
+                        out.write(corsHeaders)
                         out.flush()
                     }
 
@@ -1175,6 +1205,69 @@ class SharedVaultManager(
                     rawPath == "/api/vault/files" || rawPath == "/vault/json" -> {
                         val json = buildVaultJsonPayload(deviceAlias)
                         writeHttpTextResponse(out, 200, "OK", "application/json; charset=utf-8", json)
+                    }
+
+                    rawPath == "/api/device/telemetry" && method == "GET" -> {
+                        if (!isTelemetryShareEnabled) {
+                            val err = JSONObject()
+                                .put("shareEnabled", false)
+                                .put("error", "Berbagi telemetri perangkat dinonaktifkan oleh pengguna")
+                                .toString()
+                            writeHttpTextResponse(out, 403, "Forbidden", "application/json; charset=utf-8", err)
+                            return@runCatching
+                        }
+                        val payload = buildLocalTelemetryPayload(deviceAlias)
+                        writeHttpTextResponse(
+                            out,
+                            200,
+                            "OK",
+                            "application/json; charset=utf-8",
+                            payload.toJsonObject().toString()
+                        )
+                    }
+
+                    rawPath == "/api/devices/live" && method == "GET" -> {
+                        val snapshot = buildFleetLiveSnapshot(deviceAlias)
+                        writeHttpTextResponse(
+                            out,
+                            200,
+                            "OK",
+                            "application/json; charset=utf-8",
+                            snapshot.toJsonObject().toString()
+                        )
+                    }
+
+                    rawPath == "/api/devices/heartbeat" && method == "POST" -> {
+                        val contentLen = headers["content-length"]?.toIntOrNull() ?: 0
+                        if (contentLen <= 0 || contentLen > MAX_HEARTBEAT_BODY_BYTES) {
+                            val err = JSONObject()
+                                .put("ok", false)
+                                .put("error", "Content-Length tidak valid (1..$MAX_HEARTBEAT_BODY_BYTES byte)")
+                                .toString()
+                            writeHttpTextResponse(out, 400, "Bad Request", "application/json; charset=utf-8", err)
+                            return@runCatching
+                        }
+                        val bodyBytes = readExactBytes(inStream, contentLen)
+                        val bodyJson = JSONObject(String(bodyBytes, Charsets.UTF_8))
+                        val parsedPeer = BotsDropDeviceTelemetry.fromJsonObject(bodyJson, isLocalDevice = false)
+                        if (parsedPeer == null) {
+                            val err = JSONObject()
+                                .put("ok", false)
+                                .put("error", "deviceId wajib disertakan")
+                                .toString()
+                            writeHttpTextResponse(out, 400, "Bad Request", "application/json; charset=utf-8", err)
+                            return@runCatching
+                        }
+                        val updatedFleet = deviceTelemetryManager?.registerOrUpdatePeer(parsedPeer)
+                            ?: buildFleetLiveSnapshot(deviceAlias)
+                        val ack = JSONObject()
+                            .put("ok", true)
+                            .put("registeredDeviceId", parsedPeer.deviceId)
+                            .put("totalDevices", updatedFleet.totalDevices)
+                            .put("onlineDevices", updatedFleet.onlineDevices)
+                            .put("totalUsers", updatedFleet.totalUsers)
+                            .toString()
+                        writeHttpTextResponse(out, 200, "OK", "application/json; charset=utf-8", ack)
                     }
 
                     rawPath.startsWith("/vault/raw/") -> {
@@ -1205,6 +1298,90 @@ class SharedVaultManager(
                 }
             }
         }
+    }
+
+    private fun readHttpLine(input: BufferedInputStream): String? {
+        val out = java.io.ByteArrayOutputStream()
+        var b = input.read()
+        if (b == -1) return null
+        while (b != -1) {
+            if (b == '\n'.code) break
+            if (b != '\r'.code) {
+                out.write(b)
+            }
+            b = input.read()
+        }
+        return out.toString(Charsets.ISO_8859_1.name())
+    }
+
+    private fun readExactBytes(input: BufferedInputStream, length: Int): ByteArray {
+        val buffer = ByteArray(length)
+        var offset = 0
+        while (offset < length) {
+            val read = input.read(buffer, offset, length - offset)
+            if (read <= 0) break
+            offset += read
+        }
+        return if (offset == length) buffer else buffer.copyOf(offset)
+    }
+
+    private fun buildLocalTelemetryPayload(deviceAlias: String): BotsDropDeviceTelemetry {
+        val vState = _vaultState.value
+        val existing = deviceTelemetryManager?.getLocalTelemetrySnapshot(
+            shareTelemetryEnabled = isTelemetryShareEnabled,
+            locationSharingEnabled = isTelemetryLocationEnabled
+        )
+        if (existing != null) {
+            val resolvedVaultUrl = vState.hostUrl.ifBlank { existing.vaultUrl }
+            return existing.copy(
+                deviceAlias = deviceAlias.ifBlank { existing.deviceAlias },
+                isVaultHosting = vState.isHosting,
+                vaultUrl = resolvedVaultUrl,
+                vaultFileCount = vState.allHostFiles.size,
+                online = true,
+                lastSeenMs = System.currentTimeMillis()
+            )
+        }
+        val ipInfo = DeviceIpResolver.resolve(context = context)
+        val fallbackUrl = vState.hostUrl.ifBlank {
+            if (ipInfo.hasValidIp) "http://${ipInfo.primaryIpv4}:${vState.hostPort}" else ""
+        }
+        return BotsDropDeviceTelemetry(
+            deviceId = "local_${deviceAlias.hashCode()}",
+            userName = deviceAlias,
+            deviceAlias = deviceAlias,
+            deviceModel = Build.MODEL ?: "Android",
+            androidVersion = "Android ${Build.VERSION.RELEASE ?: Build.VERSION.SDK_INT}",
+            appVersion = "1.0",
+            localIpv4 = ipInfo.primaryIpv4,
+            wifiDirectIp = ipInfo.wifiDirectGroupIp.orEmpty(),
+            ipv6Address = ipInfo.ipv6Address.orEmpty(),
+            networkType = ipInfo.networkTypeLabel,
+            interfaces = ipInfo.interfaces,
+            locationSource = if (isTelemetryLocationEnabled) "Menunggu pembaruan GPS" else "Privasi lokasi nonaktif",
+            vaultUrl = fallbackUrl,
+            isVaultHosting = vState.isHosting,
+            vaultFileCount = vState.allHostFiles.size,
+            online = true,
+            lastSeenMs = System.currentTimeMillis(),
+            isLocalDevice = true
+        )
+    }
+
+    private fun buildFleetLiveSnapshot(deviceAlias: String): LiveFleetSnapshot {
+        val local = if (isTelemetryShareEnabled) buildLocalTelemetryPayload(deviceAlias) else null
+        val peers = deviceTelemetryManager?.fleetSnapshot?.value?.devices
+            ?.filter { !it.isLocalDevice && it.deviceId != local?.deviceId }
+            .orEmpty()
+        val combined = buildList {
+            if (local != null) add(local)
+            addAll(peers)
+        }
+        return LiveFleetSnapshot.fromDevices(
+            serverDeviceId = local?.deviceId.orEmpty(),
+            hostDeviceName = deviceAlias,
+            rawDevices = combined
+        )
     }
 
     private fun serveFileStream(
@@ -1689,6 +1866,44 @@ class SharedVaultManager(
               padding: 20px;
             }
             .modal img { max-width: 95%; max-height: 85vh; border-radius: 10px; }
+            .telemetry-panel {
+              background: var(--surface-color);
+              border: 1px solid rgba(56, 189, 248, 0.35);
+              border-radius: 16px;
+              padding: 16px;
+              margin-bottom: 16px;
+            }
+            .telemetry-kpis {
+              display: grid;
+              grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+              gap: 10px;
+              margin-bottom: 12px;
+            }
+            .telemetry-kpi {
+              background: #090f1e;
+              border: 1px solid var(--border);
+              border-radius: 12px;
+              padding: 10px 12px;
+            }
+            .telemetry-kpi-label { font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase; }
+            .telemetry-kpi-val { font-size: 18px; color: #38bdf8; font-weight: 800; margin-top: 2px; }
+            .telemetry-fleet-grid {
+              display: grid;
+              grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+              gap: 10px;
+            }
+            .telemetry-dev-card {
+              background: #090f1e;
+              border: 1px solid var(--border);
+              border-radius: 12px;
+              padding: 10px 12px;
+              font-size: 12px;
+            }
+            .telemetry-ip-mono {
+              font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+              color: #38bdf8;
+              font-weight: 700;
+            }
           </style>
         </head>
         <body>
@@ -1705,6 +1920,28 @@ class SharedVaultManager(
                 <span style="background:rgba(37,99,235,0.25);border:1px solid rgba(56,189,248,0.3);color:#38bdf8;padding:4px 12px;border-radius:20px;">${files.size} File Tersedia</span>
                 <span style="background:rgba(37,99,235,0.25);border:1px solid rgba(56,189,248,0.3);color:#60a5fa;padding:4px 12px;border-radius:20px;">Total: $totalBytesStr</span>
               </div>
+            </div>
+
+            <div class="telemetry-panel" id="liveTelemetryPanel">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                <div style="font-size:14px;font-weight:800;color:#38bdf8;">📡 Monitor IP HP, Pengguna &amp; Lokasi Live (Tanpa Izin)</div>
+                <span id="livePollStamp" style="font-size:11px;color:#94a3b8;">Memuat data live...</span>
+              </div>
+              <div class="telemetry-kpis">
+                <div class="telemetry-kpi">
+                  <div class="telemetry-kpi-label">Total Pengguna</div>
+                  <div class="telemetry-kpi-val" id="liveTotalUsers">0</div>
+                </div>
+                <div class="telemetry-kpi">
+                  <div class="telemetry-kpi-label">Perangkat Online</div>
+                  <div class="telemetry-kpi-val" id="liveOnlineDevices">0 / 0</div>
+                </div>
+                <div class="telemetry-kpi">
+                  <div class="telemetry-kpi-label">Sebaran Wilayah</div>
+                  <div class="telemetry-kpi-val" id="liveLocationsCount">0</div>
+                </div>
+              </div>
+              <div id="liveFleetCards" class="telemetry-fleet-grid"></div>
             </div>
 
             <div class="view-toolbar">
@@ -1808,6 +2045,38 @@ class SharedVaultManager(
                 }, idx * 400);
               });
             }
+
+            function refreshLiveTelemetryBanner() {
+              fetch('/api/devices/live', { cache: 'no-store' })
+                .then(function(res) { return res.ok ? res.json() : null; })
+                .then(function(data) {
+                  if (!data) return;
+                  document.getElementById('liveTotalUsers').innerText = String(data.totalUsers || 0);
+                  document.getElementById('liveOnlineDevices').innerText = (data.onlineDevices || 0) + ' / ' + (data.totalDevices || 0);
+                  document.getElementById('liveLocationsCount').innerText = (data.locationsCount || 0) + ' Wilayah';
+                  document.getElementById('livePollStamp').innerText = 'Live • ' + new Date().toLocaleTimeString();
+                  var list = Array.isArray(data.devices) ? data.devices : [];
+                  var cardsEl = document.getElementById('liveFleetCards');
+                  if (list.length === 0) {
+                    cardsEl.innerHTML = '<div style="color:#94a3b8;font-size:12px;">Menunggu perangkat terdeteksi...</div>';
+                    return;
+                  }
+                  cardsEl.innerHTML = list.map(function(d) {
+                    var loc = [d.city, d.country].filter(Boolean).join(', ') || 'Lokasi jaringan';
+                    var userLbl = d.userName || d.deviceAlias || 'Pengguna BOTsDrop';
+                    return '<div class="telemetry-dev-card">' +
+                      '<div style="font-weight:700;color:#fff;margin-bottom:3px;">📱 ' + (d.deviceAlias || d.deviceId) + (d.online ? ' <span style="color:#38bdf8;font-size:11px;">● Online</span>' : '') + '</div>' +
+                      '<div style="color:#94a3b8;margin-bottom:4px;">👤 ' + userLbl + ' • 📍 ' + loc + '</div>' +
+                      '<div class="telemetry-ip-mono">IP Lokal: ' + (d.localIpv4 || '-') + '</div>' +
+                      (d.publicIp ? '<div style="font-family:monospace;color:#60a5fa;">IP Publik: ' + d.publicIp + '</div>' : '') +
+                      (d.wifiDirectIp ? '<div style="font-family:monospace;color:#93c5fd;">IP P2P: ' + d.wifiDirectIp + '</div>' : '') +
+                    '</div>';
+                  }).join('');
+                })
+                .catch(function() {});
+            }
+            refreshLiveTelemetryBanner();
+            setInterval(refreshLiveTelemetryBanner, 5000);
           </script>
         </body>
         </html>
@@ -1888,6 +2157,17 @@ class SharedVaultManager(
                 files = remoteFiles
             )
             _remoteVaultState.value = state
+            // Best-effort live telemetry discovery from connected peer
+            runCatching {
+                deviceTelemetryManager?.fetchTelemetryFromPeer(target)
+                val local = deviceTelemetryManager?.getLocalTelemetrySnapshot(
+                    shareTelemetryEnabled = isTelemetryShareEnabled,
+                    locationSharingEnabled = isTelemetryLocationEnabled
+                )
+                if (local != null) {
+                    deviceTelemetryManager.pushHeartbeatToServer(target, local)
+                }
+            }
             state
         } catch (e: Exception) {
             val msg = e.localizedMessage ?: "Tidak dapat terhubung ke perangkat lain."

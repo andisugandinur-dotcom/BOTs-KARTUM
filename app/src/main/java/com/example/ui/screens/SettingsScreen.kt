@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PermDeviceInformation
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PublishedWithChanges
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Sensors
@@ -83,11 +84,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.core.network.BotsDropDeviceTelemetry
 import com.example.core.network.DeviceIpInfo
+import com.example.core.network.LiveFleetSnapshot
 import com.example.data.preferences.ThemeMode
 import com.example.data.preferences.UserSettings
 import com.example.ui.components.BandwidthControlCard
 import com.example.ui.components.DeviceIpCard
+import com.example.ui.components.DeviceTelemetryCard
 import com.example.ui.components.FrostedIconBadge
 import com.example.ui.theme.LightPrimary
 import com.example.ui.theme.TextPrimaryLight
@@ -107,6 +111,7 @@ fun SettingsScreen(
     onUpdateBandwidthLimitKbps: (Int) -> Unit = {},
     onClearAllHistory: () -> Unit,
     onOpenCloudHub: () -> Unit = {},
+    onOpenWifiCamera: () -> Unit = {},
     onOpenDevices: () -> Unit = {},
     onOpenWeeklyStats: () -> Unit = {},
     onOpenQrScanner: () -> Unit = {},
@@ -119,6 +124,18 @@ fun SettingsScreen(
     activeVaultUrl: String? = null,
     activeHttpShareUrl: String? = null,
     onRefreshDeviceIp: () -> Unit = {},
+    localTelemetry: BotsDropDeviceTelemetry? = null,
+    fleetSnapshot: LiveFleetSnapshot = LiveFleetSnapshot(),
+    isServerHosting: Boolean = false,
+    isTelemetrySyncBusy: Boolean = false,
+    onRefreshTelemetry: () -> Unit = {},
+    onStartMonitorServer: () -> Unit = {},
+    onStopMonitorServer: () -> Unit = {},
+    onUpdateTelemetryUserName: (String) -> Unit = {},
+    onToggleTelemetryShareEnabled: (Boolean) -> Unit = {},
+    onToggleTelemetryLocationEnabled: (Boolean) -> Unit = {},
+    onUpdateTelemetryRelayUrl: (String) -> Unit = {},
+    onSyncTelemetryWithRelay: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showAliasDialog by remember { mutableStateOf(false) }
@@ -261,6 +278,14 @@ fun SettingsScreen(
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                         MenuShortcutRow(
+                            icon = Icons.Rounded.PhotoCamera,
+                            title = "Kamera Wi-Fi & Berbagi File",
+                            subtitle = "Hubungkan kamera GoPro, Canon, Sony, Dashcam, atau IP Cam & bagikan file",
+                            onClick = onOpenWifiCamera,
+                            tag = "shortcut_wifi_camera"
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        MenuShortcutRow(
                             icon = Icons.Rounded.FolderCopy,
                             title = "Penyimpanan Internal & Eksternal",
                             subtitle = "Kelola brankas file berbagi perangkat & folder kategori",
@@ -363,6 +388,25 @@ fun SettingsScreen(
                     activeVaultUrl = activeVaultUrl,
                     activeHttpShareUrl = activeHttpShareUrl,
                     onRefreshIp = onRefreshDeviceIp
+                )
+            }
+
+            item {
+                DeviceTelemetryCard(
+                    localTelemetry = localTelemetry,
+                    fleetSnapshot = fleetSnapshot,
+                    settings = settings,
+                    isServerHosting = isServerHosting,
+                    hostUrl = activeVaultUrl.orEmpty(),
+                    isSyncBusy = isTelemetrySyncBusy,
+                    onRefreshTelemetry = onRefreshTelemetry,
+                    onStartMonitorServer = onStartMonitorServer,
+                    onStopMonitorServer = onStopMonitorServer,
+                    onUpdateUserName = onUpdateTelemetryUserName,
+                    onToggleShareEnabled = onToggleTelemetryShareEnabled,
+                    onToggleLocationEnabled = onToggleTelemetryLocationEnabled,
+                    onUpdateRelayUrl = onUpdateTelemetryRelayUrl,
+                    onSyncWithRelay = onSyncTelemetryWithRelay
                 )
             }
 

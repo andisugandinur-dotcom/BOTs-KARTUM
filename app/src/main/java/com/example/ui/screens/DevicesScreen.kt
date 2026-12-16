@@ -52,12 +52,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.core.network.BotsDropDeviceTelemetry
 import com.example.core.network.DeviceIpInfo
+import com.example.core.network.LiveFleetSnapshot
 import com.example.core.p2p.ConnectedDeviceUi
 import com.example.core.p2p.DeviceConnectionHelper
 import com.example.core.p2p.PeerDeviceUi
 import com.example.core.p2p.WifiDirectState
+import com.example.data.preferences.UserSettings
 import com.example.ui.components.DeviceIpCard
+import com.example.ui.components.DeviceTelemetryCard
 import com.example.ui.components.FrostedIconBadge
 import com.example.ui.components.PermissionBanner
 import com.example.ui.theme.LightPrimary
@@ -79,6 +83,19 @@ fun DevicesScreen(
     activeVaultUrl: String? = null,
     activeHttpShareUrl: String? = null,
     onRefreshDeviceIp: () -> Unit = {},
+    localTelemetry: BotsDropDeviceTelemetry? = null,
+    fleetSnapshot: LiveFleetSnapshot = LiveFleetSnapshot(),
+    settings: UserSettings = UserSettings(),
+    isServerHosting: Boolean = false,
+    isTelemetrySyncBusy: Boolean = false,
+    onRefreshTelemetry: () -> Unit = {},
+    onStartMonitorServer: () -> Unit = {},
+    onStopMonitorServer: () -> Unit = {},
+    onUpdateTelemetryUserName: (String) -> Unit = {},
+    onToggleTelemetryShareEnabled: (Boolean) -> Unit = {},
+    onToggleTelemetryLocationEnabled: (Boolean) -> Unit = {},
+    onUpdateTelemetryRelayUrl: (String) -> Unit = {},
+    onSyncTelemetryWithRelay: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var pendingDisconnectTargetName by remember { mutableStateOf<String?>(null) }
@@ -294,6 +311,26 @@ fun DevicesScreen(
                     activeVaultUrl = activeVaultUrl,
                     activeHttpShareUrl = activeHttpShareUrl,
                     onRefreshIp = onRefreshDeviceIp
+                )
+            }
+
+            // Live Web Monitor & Telemetry Card
+            item {
+                DeviceTelemetryCard(
+                    localTelemetry = localTelemetry,
+                    fleetSnapshot = fleetSnapshot,
+                    settings = settings,
+                    isServerHosting = isServerHosting,
+                    hostUrl = activeVaultUrl.orEmpty(),
+                    isSyncBusy = isTelemetrySyncBusy,
+                    onRefreshTelemetry = onRefreshTelemetry,
+                    onStartMonitorServer = onStartMonitorServer,
+                    onStopMonitorServer = onStopMonitorServer,
+                    onUpdateUserName = onUpdateTelemetryUserName,
+                    onToggleShareEnabled = onToggleTelemetryShareEnabled,
+                    onToggleLocationEnabled = onToggleTelemetryLocationEnabled,
+                    onUpdateRelayUrl = onUpdateTelemetryRelayUrl,
+                    onSyncWithRelay = onSyncTelemetryWithRelay
                 )
             }
 

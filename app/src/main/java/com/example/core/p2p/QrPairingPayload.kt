@@ -1,5 +1,6 @@
 package com.example.core.p2p
 
+import com.example.core.camera.WifiCameraQrCodec
 import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -59,20 +60,55 @@ object QrPairingCodec {
         if (trimmed.startsWith("$SCHEME://$HOST", ignoreCase = true)) {
             return decodeKilatDropUri(trimmed)?.copy(rawText = trimmed)
         }
+        if (trimmed.startsWith("botsdrop://camera", ignoreCase = true) ||
+            trimmed.startsWith("kilatdrop://camera", ignoreCase = true)
+        ) {
+            val camQr = WifiCameraQrCodec.decode(trimmed) ?: return null
+            val displayName = camQr.cameraName.ifBlank {
+                camQr.wifiSsid.ifBlank { camQr.cameraUrl.ifBlank { "Kamera Wi-Fi" } }
+            }
+            return QrPairingPayload(
+                deviceName = displayName,
+                networkName = camQr.wifiSsid.takeIf { it.isNotBlank() },
+                passphrase = camQr.wifiPassword.takeIf { it.isNotBlank() },
+                rawText = trimmed
+            )
+        }
         if (trimmed.startsWith("WIFI:", ignoreCase = true)) {
             return decodeStandardWifiQr(trimmed)?.copy(rawText = trimmed)
         }
         if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
+            val host = runCatching { URI(trimmed).host.orEmpty() }.getOrDefault("")
+            val isLocalNetworkIp = host.startsWith("192.168.") ||
+                host.startsWith("10.") ||
+                host.startsWith("172.") ||
+                host == "127.0.0.1"
+            val isCameraEndpoint = trimmed.contains("/DCIM", ignoreCase = true) ||
+                trimmed.contains("/ccapi", ignoreCase = true) ||
+                trimmed.contains("/gopro", ignoreCase = true) ||
+                trimmed.contains("/capture", ignoreCase = true) ||
+                trimmed.contains("/shot.jpg", ignoreCase = true) ||
+                trimmed.contains("/snapshot", ignoreCase = true)
             val isVaultUrl = trimmed.contains("/vault", ignoreCase = true) ||
                 trimmed.contains(":8080") ||
                 trimmed.contains("botsdrop", ignoreCase = true)
-            if (isVaultUrl) {
+            if (isVaultUrl || isLocalNetworkIp || isCameraEndpoint) {
                 return QrPairingPayload(
-                    deviceName = "Tautan Web / Penyimpanan",
+                    deviceName = if (isCameraEndpoint || isLocalNetworkIp) {
+                        "Kamera / Perangkat Lokal ($host)"
+                    } else {
+                        "Tautan Web / Penyimpanan"
+                    },
                     rawText = trimmed
                 )
             }
             return null
+        }
+        WifiCameraQrCodec.decode(trimmed)?.let { camIpQr ->
+            return QrPairingPayload(
+                deviceName = camIpQr.cameraName.ifBlank { camIpQr.cameraUrl },
+                rawText = camIpQr.cameraUrl
+            )
         }
         return null
     }
@@ -106,19 +142,23 @@ object QrPairingCodec {
         val body = raw.removePrefix("WIFI:").removePrefix("wifi:")
         var ssid: String? = null
         var pass: String? = null
+        var authType: String? = null
 
         val tokens = splitEscaped(body, ';')
         for (token in tokens) {
             when {
                 token.startsWith("S:") -> ssid = unescapeWifiField(token.substring(2))
                 token.startsWith("P:") -> pass = unescapeWifiField(token.substring(2))
+                token.startsWith("T:") -> authType = unescapeWifiField(token.substring(2))
             }
         }
-        if (ssid.isNullOrBlank() || pass.isNullOrBlank()) return null
+        if (ssid.isNullOrBlank()) return null
+        val isOpen = authType.equals("nopass", ignoreCase = true)
+        if (!isOpen && pass.isNullOrBlank()) return null
         return QrPairingPayload(
             deviceName = ssid,
             networkName = ssid,
-            passphrase = pass
+            passphrase = pass.orEmpty()
         )
     }
 

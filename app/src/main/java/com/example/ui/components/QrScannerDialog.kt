@@ -96,7 +96,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 @Composable
 fun QrScannerDialog(
     onQrScanned: (QrPairingPayload) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    scannerTitle: String = "Pindai QR Wi-Fi Direct",
+    scannerHint: String = "Arahkan kamera ke kode QR di tab Terima perangkat tujuan atau QR Kamera Wi-Fi untuk terhubung otomatis."
 ) {
     val context = LocalContext.current
     var hasCameraPermission by remember {
@@ -195,6 +197,8 @@ fun QrScannerDialog(
                         isPaused = detectedPayload != null,
                         feedbackHint = feedbackHint,
                         isInvalidQrHint = isInvalidQrHint,
+                        scannerTitle = scannerTitle,
+                        scannerHint = scannerHint,
                         onPayloadDetected = { payload ->
                             isInvalidQrHint = false
                             feedbackHint = null
@@ -202,7 +206,7 @@ fun QrScannerDialog(
                         },
                         onInvalidQrDetected = {
                             isInvalidQrHint = true
-                            feedbackHint = "Kode QR bukan kode BOTsDrop. Arahkan ke QR pada tab Terima perangkat tujuan."
+                            feedbackHint = "Kode QR tidak dikenali. Arahkan ke QR BOTsDrop, QR Wi-Fi Kamera, atau URL kamera lokal."
                         },
                         onPickFromGallery = {
                             qrImagePickerLauncher.launch(
@@ -369,6 +373,8 @@ private fun CameraQrScannerContent(
     isPaused: Boolean,
     feedbackHint: String?,
     isInvalidQrHint: Boolean,
+    scannerTitle: String,
+    scannerHint: String,
     onPayloadDetected: (QrPairingPayload) -> Unit,
     onInvalidQrDetected: () -> Unit,
     onPickFromGallery: () -> Unit,
@@ -592,7 +598,7 @@ private fun CameraQrScannerContent(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Pindai QR Wi-Fi Direct",
+                        text = scannerTitle,
                         style = MaterialTheme.typography.titleSmall,
                         color = Color.White
                     )
@@ -658,8 +664,7 @@ private fun CameraQrScannerContent(
                     color = if (isInvalidQrHint) Color(0xDD7C2D12) else Color(0xCC0F172A)
                 ) {
                     Text(
-                        text = feedbackHint
-                            ?: "Arahkan kamera ke kode QR di tab Terima perangkat tujuan untuk terhubung otomatis via ML Kit.",
+                        text = feedbackHint ?: scannerHint,
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White,
                         textAlign = TextAlign.Center,
@@ -731,7 +736,13 @@ private fun QrDetectedConfirmationCard(
                 ) {
                     payload.networkName?.let { ssid ->
                         Text(
-                            text = "Grup Wi-Fi Direct: $ssid",
+                            text = if (payload.rawText.contains("://camera", ignoreCase = true) ||
+                                payload.rawText.startsWith("WIFI:", ignoreCase = true)
+                            ) {
+                                "Jaringan Wi-Fi: $ssid"
+                            } else {
+                                "Grup Wi-Fi Direct: $ssid"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MoveToInbox
 import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.ReceiptLong
@@ -114,6 +115,7 @@ import com.example.ui.screens.ReceiveScreen
 import com.example.ui.screens.SendScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SharedVaultScreen
+import com.example.ui.screens.WifiCameraScreen
 import com.example.ui.theme.KilatDropTheme
 import com.example.ui.theme.LightPrimary
 import com.example.ui.theme.RoyalBlueVibrant
@@ -124,15 +126,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 const val ROUTE_SEND = "send"
 const val ROUTE_CLOUD = "cloud"
+const val ROUTE_CAMERA = "camera"
 const val ROUTE_RECEIVE = "receive"
 const val ROUTE_DEVICES = "devices"
 const val ROUTE_HISTORY = "history"
 const val ROUTE_SETTINGS = "settings"
 
 private enum class TransferSubTab(val label: String) {
-    P2P("Wi-Fi Direct"),
-    VAULT("Penyimpanan"),
-    CLOUD("Mode Cloud")
+    P2P("Wi-Fi"),
+    VAULT("Wadah"),
+    CLOUD("Cloud"),
+    CAMERA("Kamera")
 }
 
 private enum class ReceiveSubTab(val label: String) {
@@ -264,7 +268,11 @@ fun KilatDropRootScreen(
     val httpShareState by viewModel.httpShareState.collectAsStateWithLifecycle()
     val sharedVaultState by viewModel.sharedVaultState.collectAsStateWithLifecycle()
     val remoteVaultState by viewModel.remoteVaultState.collectAsStateWithLifecycle()
+    val wifiCameraState by viewModel.wifiCameraState.collectAsStateWithLifecycle()
     val deviceIpInfo by viewModel.deviceIpInfo.collectAsStateWithLifecycle()
+    val deviceTelemetry by viewModel.deviceTelemetry.collectAsStateWithLifecycle()
+    val fleetSnapshot by viewModel.fleetSnapshot.collectAsStateWithLifecycle()
+    val telemetrySyncBusy by viewModel.telemetrySyncBusy.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
 
     val activeVaultUrl = sharedVaultState.hostUrl.takeIf { sharedVaultState.isHosting && it.isNotBlank() }
@@ -273,6 +281,7 @@ fun KilatDropRootScreen(
     var transferSubTab by rememberSaveable { mutableStateOf(TransferSubTab.P2P) }
     var receiveSubTab by rememberSaveable { mutableStateOf(ReceiveSubTab.MODE_TERIMA) }
     var pendingHistorySubTab by remember { mutableStateOf(HistorySubTab.LOGS) }
+    var pendingCameraPrefillUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var showGlobalQrScanner by remember { mutableStateOf(false) }
     var showDeviceIpDialog by remember { mutableStateOf(false) }
 
@@ -311,10 +320,51 @@ fun KilatDropRootScreen(
         }
     }
 
+    fun shareUris(items: List<Pair<Uri, String>>) {
+        if (items.isEmpty()) return
+        if (items.size == 1) {
+            shareUri(items.first().first, items.first().second)
+            return
+        }
+        val uris = ArrayList<Uri>(items.map { it.first })
+        val firstMime = items.first().second
+        val unifiedType = if (items.all { it.second.substringBefore('/') == firstMime.substringBefore('/') }) {
+            "${firstMime.substringBefore('/')}/*"
+        } else {
+            "*/*"
+        }
+        val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = unifiedType
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, "Bagikan ${items.size} file kamera"))
+        }.onFailure {
+            Toast.makeText(context, "Gagal membuka menu berbagi.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openWifiSettingsPanel() {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            Intent(Settings.Panel.ACTION_WIFI)
+        } else {
+            Intent(Settings.ACTION_WIFI_SETTINGS)
+        }
+        runCatching { context.startActivity(intent) }
+            .onFailure {
+                runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+            }
+    }
+
     fun navigateTo(route: String) {
         val resolvedRoute = when (route) {
             ROUTE_CLOUD -> {
                 transferSubTab = TransferSubTab.CLOUD
+                ROUTE_SEND
+            }
+            ROUTE_CAMERA -> {
+                transferSubTab = TransferSubTab.CAMERA
                 ROUTE_SEND
             }
             ROUTE_DEVICES -> {
@@ -465,6 +515,13 @@ fun KilatDropRootScreen(
                                         selected = transferSubTab == TransferSubTab.CLOUD,
                                         testTag = "transfer_subtab_cloud",
                                         onClick = { transferSubTab = TransferSubTab.CLOUD }
+                                    ),
+                                    SubMenuOption(
+                                        label = TransferSubTab.CAMERA.label,
+                                        icon = Icons.Rounded.PhotoCamera,
+                                        selected = transferSubTab == TransferSubTab.CAMERA,
+                                        testTag = "transfer_subtab_camera",
+                                        onClick = { transferSubTab = TransferSubTab.CAMERA }
                                     )
                                 )
                             )
@@ -582,6 +639,44 @@ fun KilatDropRootScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
+                                TransferSubTab.CAMERA -> {
+                                    WifiCameraScreen(
+                                        cameraState = wifiCameraState,
+                                        prefillUrl = pendingCameraPrefillUrl,
+                                        onConsumePrefillUrl = { pendingCameraPrefillUrl = null },
+                                        onRefreshNetworkSummary = { viewModel.refreshWifiCameraNetworkSummary() },
+                                        onDiscoverCameras = { viewModel.discoverWifiCameras() },
+                                        onConnectCamera = { rawUrl, preset, user, pass ->
+                                            viewModel.connectToWifiCamera(rawUrl, preset, user, pass)
+                                        },
+                                        onRefreshCameraFiles = { viewModel.refreshWifiCameraFiles() },
+                                        onRefreshPreview = { viewModel.refreshWifiCameraPreview() },
+                                        onCapturePhoto = { addToQueue, onCaptured ->
+                                            viewModel.captureWifiCameraPhoto(addToQueue, onCaptured)
+                                        },
+                                        onDownloadFile = { file, onComplete ->
+                                            viewModel.downloadWifiCameraFile(file, onComplete)
+                                        },
+                                        onAddFilesToQueue = { files, onComplete ->
+                                            viewModel.addCameraFilesToSendQueue(files, onComplete)
+                                        },
+                                        onSaveFilesToVault = { files, onComplete ->
+                                            viewModel.saveCameraFilesToVault(files, onComplete)
+                                        },
+                                        onPrepareShareFiles = { files, onReady ->
+                                            viewModel.prepareCameraFilesForSystemShare(files, onReady)
+                                        },
+                                        onDisconnectCamera = { viewModel.disconnectWifiCamera() },
+                                        onDismissError = { viewModel.dismissWifiCameraError() },
+                                        onOpenWifiSettings = { openWifiSettingsPanel() },
+                                        onOpenQrScanner = { showGlobalQrScanner = true },
+                                        onShareUris = { items -> shareUris(items) },
+                                        onNavigateToP2pQueue = { transferSubTab = TransferSubTab.P2P },
+                                        onNavigateToCloudQueue = { transferSubTab = TransferSubTab.CLOUD },
+                                        onNavigateToVault = { transferSubTab = TransferSubTab.VAULT },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -660,6 +755,27 @@ fun KilatDropRootScreen(
                                         activeVaultUrl = activeVaultUrl,
                                         activeHttpShareUrl = activeHttpShareUrl,
                                         onRefreshDeviceIp = { viewModel.refreshDeviceIpInfo() },
+                                        localTelemetry = deviceTelemetry,
+                                        fleetSnapshot = fleetSnapshot,
+                                        settings = settings,
+                                        isServerHosting = sharedVaultState.isHosting,
+                                        isTelemetrySyncBusy = telemetrySyncBusy,
+                                        onRefreshTelemetry = { viewModel.refreshDeviceTelemetry(forcePublicLookup = true) },
+                                        onStartMonitorServer = { viewModel.startTelemetryMonitorServer() },
+                                        onStopMonitorServer = { viewModel.stopTelemetryMonitorServer() },
+                                        onUpdateTelemetryUserName = { viewModel.updateTelemetryUserName(it) },
+                                        onToggleTelemetryShareEnabled = { viewModel.updateTelemetryShareEnabled(it) },
+                                        onToggleTelemetryLocationEnabled = { viewModel.updateTelemetryLocationEnabled(it) },
+                                        onUpdateTelemetryRelayUrl = { viewModel.updateTelemetryRelayUrl(it) },
+                                        onSyncTelemetryWithRelay = { relayUrl ->
+                                            viewModel.syncTelemetryWithRelay(relayUrl) { ok ->
+                                                Toast.makeText(
+                                                    context,
+                                                    if (ok) "Telemetri armada tersinkron!" else "Gagal terhubung ke server relay.",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        },
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -705,6 +821,7 @@ fun KilatDropRootScreen(
                             onUpdateBandwidthLimitKbps = { viewModel.updateBandwidthLimitKbps(it) },
                             onClearAllHistory = { viewModel.clearAllHistory() },
                             onOpenCloudHub = { navigateTo(ROUTE_CLOUD) },
+                            onOpenWifiCamera = { navigateTo(ROUTE_CAMERA) },
                             onOpenDevices = { navigateTo(ROUTE_DEVICES) },
                             onOpenWeeklyStats = {
                                 pendingHistorySubTab = HistorySubTab.STATS
@@ -731,7 +848,27 @@ fun KilatDropRootScreen(
                             deviceIpInfo = deviceIpInfo,
                             activeVaultUrl = activeVaultUrl,
                             activeHttpShareUrl = activeHttpShareUrl,
-                            onRefreshDeviceIp = { viewModel.refreshDeviceIpInfo() }
+                            onRefreshDeviceIp = { viewModel.refreshDeviceIpInfo() },
+                            localTelemetry = deviceTelemetry,
+                            fleetSnapshot = fleetSnapshot,
+                            isServerHosting = sharedVaultState.isHosting,
+                            isTelemetrySyncBusy = telemetrySyncBusy,
+                            onRefreshTelemetry = { viewModel.refreshDeviceTelemetry(forcePublicLookup = true) },
+                            onStartMonitorServer = { viewModel.startTelemetryMonitorServer() },
+                            onStopMonitorServer = { viewModel.stopTelemetryMonitorServer() },
+                            onUpdateTelemetryUserName = { viewModel.updateTelemetryUserName(it) },
+                            onToggleTelemetryShareEnabled = { viewModel.updateTelemetryShareEnabled(it) },
+                            onToggleTelemetryLocationEnabled = { viewModel.updateTelemetryLocationEnabled(it) },
+                            onUpdateTelemetryRelayUrl = { viewModel.updateTelemetryRelayUrl(it) },
+                            onSyncTelemetryWithRelay = { relayUrl ->
+                                viewModel.syncTelemetryWithRelay(relayUrl) { ok ->
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) "Telemetri armada tersinkron!" else "Gagal terhubung ke server relay.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
                         )
                     }
                 }
@@ -739,11 +876,44 @@ fun KilatDropRootScreen(
         }
 
         if (showGlobalQrScanner) {
+            val isCameraTabActive = currentRoute == ROUTE_SEND && transferSubTab == TransferSubTab.CAMERA
             QrScannerDialog(
+                scannerTitle = if (isCameraTabActive) "Pindai QR Kamera Wi-Fi" else "Pindai QR Wi-Fi / Kamera",
+                scannerHint = if (isCameraTabActive) {
+                    "Arahkan ke QR kamera (botsdrop://camera, QR Wi-Fi hotspot kamera, atau URL IP kamera)."
+                } else {
+                    "Arahkan kamera ke kode QR perangkat BOTsDrop atau QR koneksi Kamera Wi-Fi."
+                },
                 onQrScanned = { payload ->
                     showGlobalQrScanner = false
                     val rawText = payload.rawText.trim()
-                    if (rawText.startsWith("http://", ignoreCase = true) || rawText.startsWith("https://", ignoreCase = true)) {
+                    val isExplicitCameraQr = rawText.startsWith("botsdrop://camera", ignoreCase = true) ||
+                        rawText.startsWith("kilatdrop://camera", ignoreCase = true)
+                    val isHttp = rawText.startsWith("http://", ignoreCase = true) ||
+                        rawText.startsWith("https://", ignoreCase = true)
+                    val isPlainIp = Regex("""^(\d{1,3}\.){3}\d{1,3}(:\d{1,5})?(/.*)?$""").matches(rawText)
+                    val isWifiCameraQr = (isCameraTabActive && rawText.startsWith("WIFI:", ignoreCase = true)) ||
+                        (rawText.startsWith("WIFI:", ignoreCase = true) && !payload.networkName.orEmpty().startsWith("DIRECT-", ignoreCase = true) && isCameraTabActive)
+
+                    val isCameraHttpUrl = isHttp && (
+                        isCameraTabActive ||
+                            rawText.contains("/DCIM", ignoreCase = true) ||
+                            rawText.contains("/ccapi", ignoreCase = true) ||
+                            rawText.contains("/gopro", ignoreCase = true) ||
+                            rawText.contains("/capture", ignoreCase = true) ||
+                            rawText.contains("/shot.jpg", ignoreCase = true) ||
+                            rawText.contains("/snapshot", ignoreCase = true) ||
+                            rawText.contains("10.5.5.9") ||
+                            rawText.contains("192.168.122.1") ||
+                            rawText.contains("192.168.42.1")
+                        )
+
+                    if (isExplicitCameraQr || isWifiCameraQr || isCameraHttpUrl || isPlainIp) {
+                        viewModel.connectWifiCameraFromQr(rawText)
+                        transferSubTab = TransferSubTab.CAMERA
+                        navigateTo(ROUTE_SEND)
+                        Toast.makeText(context, "Menghubungkan ke kamera Wi-Fi via QR...", Toast.LENGTH_SHORT).show()
+                    } else if (isHttp) {
                         viewModel.connectToRemoteVault(rawText)
                         transferSubTab = TransferSubTab.VAULT
                         navigateTo(ROUTE_SEND)
@@ -917,16 +1087,20 @@ private fun GroupedSubMenuBar(
                             imageVector = option.icon,
                             contentDescription = null,
                             tint = contentColor,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(if (options.size >= 4) 14.dp else 16.dp)
                         )
                         Text(
                             text = option.label,
-                            style = MaterialTheme.typography.labelLarge,
+                            style = if (options.size >= 4) {
+                                MaterialTheme.typography.labelMedium
+                            } else {
+                                MaterialTheme.typography.labelLarge
+                            },
                             color = contentColor,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 6.dp)
+                            modifier = Modifier.padding(start = if (options.size >= 4) 4.dp else 6.dp)
                         )
                     }
                 }

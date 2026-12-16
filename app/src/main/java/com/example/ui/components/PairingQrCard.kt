@@ -146,7 +146,7 @@ fun PairingQrCard(
     }
 }
 
-private fun generateQrImageBitmap(content: String, sizePx: Int): ImageBitmap? {
+internal fun generateQrImageBitmap(content: String, sizePx: Int): ImageBitmap? {
     return runCatching {
         val hints = mapOf(
             EncodeHintType.MARGIN to 1,

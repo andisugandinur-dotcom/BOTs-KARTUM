@@ -62,6 +62,26 @@ class QrPairingCodecTest {
     }
 
     @Test
+    fun decode_supportsCameraQrAndOpenWifiQr() {
+        val camQr = "botsdrop://camera?v=1&url=http%3A%2F%2F10.5.5.9%3A8080&name=GoPro+Hero&preset=GOPRO&ssid=GP_AP&wp=secret123"
+        val decodedCam = QrPairingCodec.decode(camQr)
+        assertNotNull(decodedCam)
+        assertEquals("GoPro Hero", decodedCam?.deviceName)
+        assertEquals("GP_AP", decodedCam?.networkName)
+        assertEquals("secret123", decodedCam?.passphrase)
+        assertEquals(camQr, decodedCam?.rawText)
+
+        val openWifiQr = "WIFI:T:nopass;S:ESP32_CAM;;"
+        val decodedOpenWifi = QrPairingCodec.decode(openWifiQr)
+        assertNotNull(decodedOpenWifi)
+        assertEquals("ESP32_CAM", decodedOpenWifi?.networkName)
+
+        val plainIpQr = QrPairingCodec.decode("192.168.4.1/capture")
+        assertNotNull(plainIpQr)
+        assertEquals("http://192.168.4.1/capture", plainIpQr?.rawText)
+    }
+
+    @Test
     fun decode_rejectsUnrelatedOrIncompleteQrCodes() {
         assertNull(QrPairingCodec.decode(""))
         assertNull(QrPairingCodec.decode("https://example.com"))

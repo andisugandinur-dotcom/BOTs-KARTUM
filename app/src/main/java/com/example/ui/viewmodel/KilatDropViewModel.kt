@@ -12,8 +12,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.KilatDropApplication
+import com.example.core.camera.CameraMediaFile
+import com.example.core.camera.CameraProtocolPreset
+import com.example.core.camera.WifiCameraManager
+import com.example.core.camera.WifiCameraUiState
+import com.example.core.network.BotsDropDeviceTelemetry
 import com.example.core.network.DeviceIpInfo
 import com.example.core.network.DeviceIpResolver
+import com.example.core.network.DeviceTelemetryManager
+import com.example.core.network.LiveFleetSnapshot
 import com.example.core.p2p.PeerDeviceUi
 import com.example.core.p2p.QrPairingPayload
 import com.example.core.p2p.WifiDirectManager
@@ -63,7 +70,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 enum class HistoryFilter {
@@ -87,7 +96,9 @@ class KilatDropViewModel(
     private val historyRepository: TransferHistoryRepository,
     private val settingsRepository: SettingsRepository,
     private val cloudRepository: CloudTransferRepository,
-    private val sharedVaultManager: SharedVaultManager = (application as KilatDropApplication).sharedVaultManager
+    private val sharedVaultManager: SharedVaultManager = (application as KilatDropApplication).sharedVaultManager,
+    private val wifiCameraManager: WifiCameraManager = (application as KilatDropApplication).wifiCameraManager,
+    private val deviceTelemetryManager: DeviceTelemetryManager = (application as KilatDropApplication).deviceTelemetryManager
 ) : AndroidViewModel(application) {
 
     val wifiState: StateFlow<WifiDirectState> = wifiDirectManager.state
@@ -96,9 +107,15 @@ class KilatDropViewModel(
     val httpShareState: StateFlow<HttpShareServerState> = onlineTransferEngine.httpShareState
     val sharedVaultState: StateFlow<SharedVaultState> = sharedVaultManager.vaultState
     val remoteVaultState: StateFlow<RemoteVaultState> = sharedVaultManager.remoteVaultState
+    val wifiCameraState: StateFlow<WifiCameraUiState> = wifiCameraManager.uiState
+    val deviceTelemetry: StateFlow<BotsDropDeviceTelemetry?> = deviceTelemetryManager.localTelemetry
+    val fleetSnapshot: StateFlow<LiveFleetSnapshot> = deviceTelemetryManager.fleetSnapshot
 
     private val _deviceIpInfo = MutableStateFlow(DeviceIpInfo())
     val deviceIpInfo: StateFlow<DeviceIpInfo> = _deviceIpInfo.asStateFlow()
+
+    private val _telemetrySyncBusy = MutableStateFlow(false)
+    val telemetrySyncBusy: StateFlow<Boolean> = _telemetrySyncBusy.asStateFlow()
 
     val settings: StateFlow<UserSettings> = settingsRepository.settingsFlow
         .stateIn(
@@ -189,6 +206,9 @@ class KilatDropViewModel(
     private var lastTargetPeerAddress: String? = null
     private var lastTargetQrPayload: QrPairingPayload? = null
     private var autoResumeJob: Job? = null
+    private var telemetryLoopJob: Job? = null
+    @Volatile
+    private var userPausedMonitorServer: Boolean = false
     private var lastPausedSessionObserved: String? = null
     private var lastPausedAttemptObserved: Int = -1
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -196,16 +216,58 @@ class KilatDropViewModel(
     init {
         refreshDeviceIpInfo()
         registerNetworkCallback()
+        telemetryLoopJob = viewModelScope.launch(Dispatchers.IO) {
+            val initialSettings = settingsRepository.settingsFlow.first()
+            sharedVaultManager.isTelemetryShareEnabled = initialSettings.telemetryShareEnabled
+            sharedVaultManager.isTelemetryLocationEnabled = initialSettings.telemetryLocationEnabled
+            deviceTelemetryManager.isSharingEnabled = initialSettings.telemetryShareEnabled
+
+            if (initialSettings.telemetryShareEnabled) {
+                deviceTelemetryManager.startAutoDiscovery()
+                if (!sharedVaultManager.vaultState.value.isHosting && !userPausedMonitorServer) {
+                    sharedVaultManager.startTelemetryMonitorServer(initialSettings.deviceAlias)
+                }
+                val initialTelemetry = refreshTelemetrySuspend(initialSettings, forcePublicLookup = true)
+                if (initialSettings.telemetryRelayUrl.isNotBlank()) {
+                    deviceTelemetryManager.syncWithRelayServer(initialSettings.telemetryRelayUrl, initialTelemetry)
+                }
+            } else {
+                refreshTelemetrySuspend(initialSettings, forcePublicLookup = false)
+            }
+
+            while (isActive) {
+                delay(15_000L)
+                val currentSettings = settings.value
+                if (currentSettings.telemetryShareEnabled) {
+                    deviceTelemetryManager.startAutoDiscovery()
+                    if (!sharedVaultManager.vaultState.value.isHosting && !userPausedMonitorServer) {
+                        sharedVaultManager.startTelemetryMonitorServer(currentSettings.deviceAlias)
+                    }
+                    val latestTelemetry = refreshTelemetrySuspend(currentSettings, forcePublicLookup = false)
+                    if (currentSettings.telemetryRelayUrl.isNotBlank()) {
+                        deviceTelemetryManager.syncWithRelayServer(currentSettings.telemetryRelayUrl, latestTelemetry)
+                    }
+                }
+            }
+        }
         viewModelScope.launch {
             settingsRepository.settingsFlow.collect { userSettings ->
                 transferEngine.setBandwidthLimitKbps(userSettings.bandwidthLimitKbps)
                 transferEngine.setAutoResumeEnabled(userSettings.autoResumeEnabled)
+                sharedVaultManager.isTelemetryShareEnabled = userSettings.telemetryShareEnabled
+                sharedVaultManager.isTelemetryLocationEnabled = userSettings.telemetryLocationEnabled
+                deviceTelemetryManager.isSharingEnabled = userSettings.telemetryShareEnabled
+                if (userSettings.telemetryShareEnabled) {
+                    deviceTelemetryManager.startAutoDiscovery()
+                }
+                refreshDeviceTelemetry(forcePublicLookup = false)
             }
         }
         viewModelScope.launch {
             var wasConnected = false
             wifiState.collect { state ->
                 refreshDeviceIpInfo(state)
+                refreshDeviceTelemetry(forcePublicLookup = false)
                 val validConnectedMac = state.connectedDevices
                     .map { it.deviceAddress }
                     .firstOrNull { addr ->
@@ -263,6 +325,128 @@ class KilatDropViewModel(
         }
     }
 
+    private suspend fun refreshTelemetrySuspend(
+        currentSettings: UserSettings = settings.value,
+        forcePublicLookup: Boolean = false
+    ): BotsDropDeviceTelemetry {
+        val deviceId = settingsRepository.getOrCreateTelemetryDeviceId()
+        val currentWifi = wifiState.value
+        val vaultState = sharedVaultManager.vaultState.value
+        return deviceTelemetryManager.refreshLocalTelemetry(
+            deviceId = deviceId,
+            userName = currentSettings.telemetryUserName,
+            deviceAlias = currentSettings.deviceAlias,
+            wifiDirectGroupIp = currentWifi.groupOwnerAddress,
+            wifiDirectActive = currentWifi.isConnected || currentWifi.isGroupActive,
+            connectedPeersCount = currentWifi.connectedDevices.size,
+            isVaultHosting = vaultState.isHosting,
+            vaultUrl = vaultState.hostUrl,
+            vaultFileCount = vaultState.allHostFiles.size,
+            locationSharingEnabled = currentSettings.telemetryLocationEnabled,
+            forcePublicIpLookup = forcePublicLookup
+        )
+    }
+
+    fun refreshDeviceTelemetry(forcePublicLookup: Boolean = false) {
+        viewModelScope.launch(Dispatchers.IO) {
+            refreshTelemetrySuspend(forcePublicLookup = forcePublicLookup)
+        }
+    }
+
+    fun updateTelemetryUserName(userName: String) {
+        viewModelScope.launch {
+            settingsRepository.updateTelemetryUserName(userName)
+            refreshDeviceTelemetry(forcePublicLookup = false)
+        }
+    }
+
+    fun updateTelemetryShareEnabled(enabled: Boolean) {
+        sharedVaultManager.isTelemetryShareEnabled = enabled
+        deviceTelemetryManager.isSharingEnabled = enabled
+        viewModelScope.launch(Dispatchers.IO) {
+            settingsRepository.updateTelemetryShareEnabled(enabled)
+            if (enabled) {
+                userPausedMonitorServer = false
+                deviceTelemetryManager.startAutoDiscovery()
+                if (!sharedVaultManager.vaultState.value.isHosting) {
+                    sharedVaultManager.startTelemetryMonitorServer(settings.value.deviceAlias)
+                }
+                refreshTelemetrySuspend(forcePublicLookup = true)
+            } else {
+                deviceTelemetryManager.stopAutoDiscovery()
+                if (sharedVaultManager.vaultState.value.isHosting && sharedVaultManager.vaultState.value.allHostFiles.isEmpty()) {
+                    sharedVaultManager.stopHosting()
+                }
+                refreshTelemetrySuspend(forcePublicLookup = false)
+            }
+        }
+    }
+
+    fun updateTelemetryLocationEnabled(enabled: Boolean) {
+        sharedVaultManager.isTelemetryLocationEnabled = enabled
+        viewModelScope.launch {
+            settingsRepository.updateTelemetryLocationEnabled(enabled)
+            refreshDeviceTelemetry(forcePublicLookup = false)
+        }
+    }
+
+    fun updateTelemetryRelayUrl(url: String) {
+        viewModelScope.launch {
+            settingsRepository.updateTelemetryRelayUrl(url)
+        }
+    }
+
+    fun startTelemetryMonitorServer() {
+        userPausedMonitorServer = false
+        deviceTelemetryManager.startAutoDiscovery()
+        val alias = settings.value.deviceAlias
+        sharedVaultManager.startTelemetryMonitorServer(alias)
+        refreshDeviceTelemetry(forcePublicLookup = true)
+    }
+
+    fun stopTelemetryMonitorServer() {
+        userPausedMonitorServer = true
+        sharedVaultManager.stopHosting()
+        refreshDeviceTelemetry(forcePublicLookup = false)
+    }
+
+    fun syncTelemetryWithRelay(
+        customRelayUrl: String? = null,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _telemetrySyncBusy.value = true
+            try {
+                val targetUrl = (customRelayUrl ?: settings.value.telemetryRelayUrl).trim()
+                if (targetUrl.isEmpty()) {
+                    withContext(Dispatchers.Main) { onComplete?.invoke(false) }
+                    return@launch
+                }
+                val deviceId = settingsRepository.getOrCreateTelemetryDeviceId()
+                val currentSettings = settings.value
+                val currentWifi = wifiState.value
+                val vaultState = sharedVaultManager.vaultState.value
+                val local = deviceTelemetryManager.refreshLocalTelemetry(
+                    deviceId = deviceId,
+                    userName = currentSettings.telemetryUserName,
+                    deviceAlias = currentSettings.deviceAlias,
+                    wifiDirectGroupIp = currentWifi.groupOwnerAddress,
+                    wifiDirectActive = currentWifi.isConnected || currentWifi.isGroupActive,
+                    connectedPeersCount = currentWifi.connectedDevices.size,
+                    isVaultHosting = vaultState.isHosting,
+                    vaultUrl = vaultState.hostUrl,
+                    vaultFileCount = vaultState.allHostFiles.size,
+                    locationSharingEnabled = currentSettings.telemetryLocationEnabled,
+                    forcePublicIpLookup = true
+                )
+                val synced = deviceTelemetryManager.syncWithRelayServer(targetUrl, local) != null
+                withContext(Dispatchers.Main) { onComplete?.invoke(synced) }
+            } finally {
+                _telemetrySyncBusy.value = false
+            }
+        }
+    }
+
     private fun registerNetworkCallback() {
         runCatching {
             val cm = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -270,14 +454,17 @@ class KilatDropViewModel(
             val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
                     refreshDeviceIpInfo()
+                    refreshDeviceTelemetry(forcePublicLookup = true)
                 }
 
                 override fun onLost(network: Network) {
                     refreshDeviceIpInfo()
+                    refreshDeviceTelemetry(forcePublicLookup = false)
                 }
 
                 override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
                     refreshDeviceIpInfo()
+                    refreshDeviceTelemetry(forcePublicLookup = false)
                 }
             }
             cm.registerDefaultNetworkCallback(callback)
@@ -289,6 +476,7 @@ class KilatDropViewModel(
         _hasP2pPermission.value = wifiDirectManager.hasRequiredP2pPermission()
         _hasNotificationPermission.value =
             TransferNotificationHelper.hasNotificationPermission(getApplication())
+        refreshDeviceTelemetry(forcePublicLookup = false)
     }
 
     fun registerP2pReceiver() {
@@ -1068,6 +1256,202 @@ class KilatDropViewModel(
         }
     }
 
+    // Kamera Wi-Fi & Berbagi File
+    fun refreshWifiCameraNetworkSummary() {
+        wifiCameraManager.refreshNetworkSummary()
+    }
+
+    fun discoverWifiCameras() {
+        wifiCameraManager.discoverWifiCameras()
+    }
+
+    fun connectToWifiCamera(
+        rawUrl: String,
+        preset: CameraProtocolPreset = CameraProtocolPreset.AUTO,
+        username: String = "",
+        password: String = ""
+    ) {
+        wifiCameraManager.connectToCamera(
+            rawUrl = rawUrl,
+            preset = preset,
+            username = username,
+            password = password
+        )
+    }
+
+    fun connectWifiCameraFromQr(rawQrText: String) {
+        wifiCameraManager.connectViaCameraQr(rawQrText)
+    }
+
+    fun refreshWifiCameraFiles() {
+        wifiCameraManager.refreshConnectedFiles()
+    }
+
+    fun refreshWifiCameraPreview() {
+        wifiCameraManager.refreshLivePreview()
+    }
+
+    fun disconnectWifiCamera() {
+        wifiCameraManager.disconnectCamera()
+    }
+
+    fun dismissWifiCameraError() {
+        wifiCameraManager.dismissError()
+    }
+
+    fun captureWifiCameraPhoto(
+        addToQueue: Boolean = false,
+        onCaptured: ((CameraMediaFile?) -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            val captured = wifiCameraManager.captureAndSaveSnapshot(
+                saveToDownloads = settings.value.autoSaveToDownloads
+            )
+            if (captured != null && addToQueue) {
+                val uri = captured.localSavedUri
+                if (uri != null) {
+                    val qf = QueuedFile(
+                        uri = uri,
+                        name = captured.name,
+                        sizeBytes = captured.sizeBytes,
+                        mimeType = captured.mimeType
+                    )
+                    _queuedFiles.update { existing ->
+                        BatchQueueManager.mergeUniqueFiles(existing, listOf(qf))
+                    }
+                    _selectedQueueKeys.update { existing ->
+                        existing + BatchQueueManager.selectAll(listOf(qf))
+                    }
+                }
+            }
+            withContext(Dispatchers.Main) {
+                onCaptured?.invoke(captured)
+            }
+        }
+    }
+
+    fun downloadWifiCameraFile(
+        file: CameraMediaFile,
+        onComplete: ((CameraMediaFile?) -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            val result = wifiCameraManager.downloadCameraFile(
+                file = file,
+                saveToDownloads = settings.value.autoSaveToDownloads
+            )
+            withContext(Dispatchers.Main) {
+                onComplete?.invoke(result)
+            }
+        }
+    }
+
+    fun addCameraFilesToSendQueue(
+        files: List<CameraMediaFile>,
+        onComplete: ((Int) -> Unit)? = null
+    ) {
+        if (files.isEmpty()) {
+            onComplete?.invoke(0)
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val readyQueued = mutableListOf<QueuedFile>()
+            for (file in files) {
+                val resolved = if (file.isDownloaded && file.localSavedUri != null) {
+                    file
+                } else {
+                    wifiCameraManager.downloadCameraFile(
+                        file = file,
+                        saveToDownloads = settings.value.autoSaveToDownloads
+                    )
+                }
+                val uri = resolved?.localSavedUri
+                if (resolved != null && uri != null) {
+                    readyQueued.add(
+                        QueuedFile(
+                            uri = uri,
+                            name = resolved.name,
+                            sizeBytes = resolved.sizeBytes,
+                            mimeType = resolved.mimeType
+                        )
+                    )
+                }
+            }
+            if (readyQueued.isNotEmpty()) {
+                _queuedFiles.update { existing ->
+                    BatchQueueManager.mergeUniqueFiles(existing, readyQueued)
+                }
+                _selectedQueueKeys.update { existing ->
+                    existing + BatchQueueManager.selectAll(readyQueued)
+                }
+            }
+            withContext(Dispatchers.Main) {
+                onComplete?.invoke(readyQueued.size)
+            }
+        }
+    }
+
+    fun saveCameraFilesToVault(
+        files: List<CameraMediaFile>,
+        onComplete: ((Int) -> Unit)? = null
+    ) {
+        if (files.isEmpty()) {
+            onComplete?.invoke(0)
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val uris = mutableListOf<Uri>()
+            for (file in files) {
+                val resolved = if (file.isDownloaded && file.localSavedUri != null) {
+                    file
+                } else {
+                    wifiCameraManager.downloadCameraFile(
+                        file = file,
+                        saveToDownloads = settings.value.autoSaveToDownloads
+                    )
+                }
+                resolved?.localSavedUri?.let { uris.add(it) }
+            }
+            val savedCount = if (uris.isNotEmpty()) {
+                sharedVaultManager.saveUrisToVault(uris, "Kamera Wi-Fi").size
+            } else {
+                0
+            }
+            withContext(Dispatchers.Main) {
+                onComplete?.invoke(savedCount)
+            }
+        }
+    }
+
+    fun prepareCameraFilesForSystemShare(
+        files: List<CameraMediaFile>,
+        onReady: (List<Pair<Uri, String>>) -> Unit
+    ) {
+        if (files.isEmpty()) {
+            onReady(emptyList())
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val sharePairs = mutableListOf<Pair<Uri, String>>()
+            for (file in files) {
+                val resolved = if (file.isDownloaded && file.localSavedUri != null) {
+                    file
+                } else {
+                    wifiCameraManager.downloadCameraFile(
+                        file = file,
+                        saveToDownloads = settings.value.autoSaveToDownloads
+                    )
+                }
+                val uri = resolved?.localSavedUri
+                if (resolved != null && uri != null) {
+                    sharePairs.add(uri to resolved.mimeType)
+                }
+            }
+            withContext(Dispatchers.Main) {
+                onReady(sharePairs)
+            }
+        }
+    }
+
     private fun updateForegroundService(
         running: Boolean,
         title: String,
@@ -1086,6 +1470,7 @@ class KilatDropViewModel(
 
     override fun onCleared() {
         super.onCleared()
+        telemetryLoopJob?.cancel()
         autoResumeJob?.cancel()
         networkCallback?.let { cb ->
             runCatching {
@@ -1094,8 +1479,10 @@ class KilatDropViewModel(
             }
         }
         networkCallback = null
+        deviceTelemetryManager.shutdown()
         onlineTransferEngine.shutdown()
         sharedVaultManager.shutdown()
+        wifiCameraManager.shutdown()
         unregisterP2pReceiver()
     }
 }
@@ -1113,7 +1500,9 @@ class KilatDropViewModelFactory(
             historyRepository = app.historyRepository,
             settingsRepository = app.settingsRepository,
             cloudRepository = app.cloudRepository,
-            sharedVaultManager = app.sharedVaultManager
+            sharedVaultManager = app.sharedVaultManager,
+            wifiCameraManager = app.wifiCameraManager,
+            deviceTelemetryManager = app.deviceTelemetryManager
         ) as T
     }
 }
